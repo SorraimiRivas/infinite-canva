@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { actions, editor, useEditor } from '../store/store';
 import { downloadBoardFile, importBoardFile } from '../persist/boardFile';
 import { canvasApi } from '../canvas/CanvasView';
-import { ArrowClockwise, ArrowCounterClockwise, DownloadSimple, MapTrifold, Robot, UploadSimple } from '@phosphor-icons/react';
+import { ArrowClockwise, ArrowCounterClockwise, DownloadSimple, MapTrifold, Robot, SidebarSimple, SlidersHorizontal, UploadSimple } from '@phosphor-icons/react';
+import { toggleDrawer, useIsMobile, useUi } from '../store/uiState';
 import { setAgentBridge, useBridge } from '../agent/host';
 
 export function TopBar({ saveStatus }: { saveStatus: 'saving' | 'saved' | 'error' | 'idle' }) {
@@ -11,6 +12,9 @@ export function TopBar({ saveStatus }: { saveStatus: 'saving' | 'saved' | 'error
   const canRedo = useEditor((s) => s.future.length > 0);
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  const mobile = useIsMobile();
+  const drawer = useUi((s) => s.drawer);
+  const hasSelection = useEditor((s) => s.selection.length > 0);
 
   const doExport = async () => {
     setBusy(true);
@@ -38,9 +42,21 @@ export function TopBar({ saveStatus }: { saveStatus: 'saving' | 'saved' | 'error
 
   return (
     <header className="topbar">
-      <span className="logo">
-        <MapTrifold size={20} weight="duotone" />
-      </span>
+      {mobile ? (
+        <button
+          type="button"
+          className={`btn icon ${drawer === 'library' ? 'on' : ''}`}
+          onClick={() => toggleDrawer('library')}
+          title="Components and assets"
+          aria-label="Components and assets"
+        >
+          <SidebarSimple size={18} />
+        </button>
+      ) : (
+        <span className="logo">
+          <MapTrifold size={20} weight="duotone" />
+        </span>
+      )}
       <input className="board-name" value={name} onChange={(e) => actions.renameBoard(e.target.value)} aria-label="Board name" />
       <span className={`save-status ${saveStatus}`}>
         {saveStatus === 'saving' ? 'Saving…' : saveStatus === 'error' ? 'Save failed' : saveStatus === 'saved' ? 'Saved locally' : ''}
@@ -53,14 +69,25 @@ export function TopBar({ saveStatus }: { saveStatus: 'saving' | 'saved' | 'error
       <button type="button" className="btn icon" disabled={!canRedo} onClick={actions.redo} title="Redo (⌘/Ctrl ⇧ Z)" aria-label="Redo">
         <ArrowClockwise size={16} />
       </button>
-      <button type="button" className="btn" disabled={busy} onClick={() => fileRef.current?.click()}>
+      <button type="button" className={`btn ${mobile ? 'icon' : ''}`} disabled={busy} onClick={() => fileRef.current?.click()} title="Import a board file">
         <UploadSimple size={16} />
-        Import
+        {!mobile && 'Import'}
       </button>
-      <button type="button" className="btn primary" disabled={busy} onClick={doExport}>
+      <button type="button" className={`btn primary ${mobile ? 'icon' : ''}`} disabled={busy} onClick={doExport} title="Export board file">
         <DownloadSimple size={16} />
-        Export board
+        {!mobile && 'Export board'}
       </button>
+      {mobile && (
+        <button
+          type="button"
+          className={`btn icon ${drawer === 'inspector' ? 'on' : ''} ${hasSelection ? 'dot' : ''}`}
+          onClick={() => toggleDrawer('inspector')}
+          title="Properties"
+          aria-label="Properties"
+        >
+          <SlidersHorizontal size={18} />
+        </button>
+      )}
       <input
         ref={fileRef}
         type="file"
