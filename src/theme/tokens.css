@@ -47,6 +47,8 @@
   --on-accent: #FFFFFF;
   --accent-soft: #5561E62E;
   --selection: #7C88FF;
+  --shape-fill: #262B46;
+  --shape-stroke: #7C88FF;
   --danger: #F2555A;
   --success: #3FBF74;
   --warning: #E8A93C;
@@ -84,6 +86,8 @@
   --on-accent: #FFFFFF;
   --accent-soft: #4B57D91F;
   --selection: #3D4BD6;
+  --shape-fill: #DBE6FF;
+  --shape-stroke: #3A6EE8;
   --danger: #D12F36;
   --success: #1E8A4C;
   --warning: #A86A06;

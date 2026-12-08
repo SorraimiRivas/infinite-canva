@@ -1,4 +1,4 @@
-import { canvasInk } from '../theme/theme';
+import { canvasInk, canvasShapeFill, canvasShapeStroke } from '../theme/theme';
 import { Container, Graphics, Sprite, Text, Texture, VideoSource } from 'pixi.js';
 import { GifSprite } from 'pixi.js/gif';
 import type {
@@ -518,9 +518,9 @@ export class ShapeView extends ItemView<ShapeItem> {
     const g = this.g.clear();
     if (item.shape === 'ellipse') g.ellipse(w / 2, h / 2, w / 2, h / 2);
     else g.roundRect(0, 0, w, h, Math.min(item.radius, w / 2, h / 2));
-    if (item.fill !== 'transparent') g.fill(item.fill);
+    if (item.fill !== 'transparent') g.fill(canvasShapeFill(item.fill));
     if (item.strokeWidth > 0 && item.stroke !== 'transparent')
-      g.stroke({ width: item.strokeWidth, color: item.stroke, alignment: 0.5 });
+      g.stroke({ width: item.strokeWidth, color: canvasShapeStroke(item.stroke), alignment: 0.5 });
   }
 }
 

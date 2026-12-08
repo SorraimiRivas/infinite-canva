@@ -2,7 +2,7 @@ import { Application, Container, Graphics, Rectangle, Text } from 'pixi.js';
 import { canvasTheme } from '../theme/theme';
 import { groupingOf, territoryShape } from '../model/territories';
 import type { Board, Camera, Id, Item, PathItem, Vec2 } from '../model/types';
-import { add, pathNodesWorld, pathPolyline } from '../model/curves';
+import { add, arrowPolyline, pathNodesWorld, pathPolyline, resolveArrowEnds } from '../model/curves';
 import { arrowMidHandle } from './tools';
 import { aabb, corners, unionRects, type Rect } from '../model/geometry';
 import { createView, type ItemView } from './views';
@@ -39,6 +39,8 @@ export class Renderer {
   private hoverTerritoryId: Id | null = null;
   camera: Camera = { x: 0, y: 0, zoom: 1 };
   private lastBoard: Board | null = null;
+  /** Dotted map routes for arrows that run between areas; shown in map mode. */
+  private routes = new Graphics();
   private textResTimer: number | undefined;
   private editingId: Id | null = null;
 
@@ -52,7 +54,7 @@ export class Renderer {
       preference: 'webgl',
     });
     host.appendChild(this.app.canvas);
-    this.world.addChild(this.regions, this.items, this.labels);
+    this.world.addChild(this.regions, this.items, this.routes, this.labels);
     this.app.stage.addChild(this.world, this.overlay);
   }
 
@@ -178,7 +180,39 @@ export class Renderer {
       v.label.destroy();
       this.regionViews.delete(id);
     }
+    this.drawRoutes(board, z);
     this.updateTerritoryFade();
+  }
+
+  /** Arrows whose ends sit in two different areas read as dotted routes on the map. */
+  private drawRoutes(board: Board, z: number) {
+    const g = this.routes.clear();
+    const areaOf = new Map<Id, Id>();
+    for (const t of Object.values(board.territories)) for (const id of t.memberIds) areaOf.set(id, t.id);
+    const step = 9 / z;
+    const r = 2.2 / z;
+    for (const it of Object.values(board.items)) {
+      if (it.type !== 'arrow') continue;
+      const sa = it.start.itemId && areaOf.get(it.start.itemId);
+      const ea = it.end.itemId && areaOf.get(it.end.itemId);
+      if (!sa || !ea || sa === ea) continue;
+      const { a, b } = resolveArrowEnds(it, board.items);
+      const pts = arrowPolyline(a, b, it.bend);
+      let carry = 0;
+      for (let i = 0; i + 1 < pts.length; i++) {
+        const p = pts[i];
+        const q = pts[i + 1];
+        const len = Math.hypot(q.x - p.x, q.y - p.y);
+        let d = carry;
+        while (d <= len) {
+          const k = len ? d / len : 0;
+          g.circle(p.x + (q.x - p.x) * k, p.y + (q.y - p.y) * k, r);
+          d += step;
+        }
+        carry = d - len;
+      }
+    }
+    g.fill({ color: canvasTheme.mapGold, alpha: 0.95 });
   }
 
   /** Called with the map-mode amount (0 = board, 1 = chart) as zoom changes. */
@@ -193,6 +227,8 @@ export class Renderer {
     const m = mt * mt * (3 - 2 * mt);
     this.items.alpha = 1 - 0.5 * m;
     this.onMapAmount?.(m);
+    this.routes.alpha = m;
+    this.routes.visible = m > 0.01;
     for (const [id, v] of this.regionViews) {
       const a = id === this.hoverTerritoryId ? 1 : vis;
       v.g.alpha = a;
