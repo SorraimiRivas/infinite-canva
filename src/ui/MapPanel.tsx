@@ -7,6 +7,7 @@ import { actions, editor, useEditor } from '../store/store';
 import { mapState, useMapState } from '../store/mapState';
 import { viewportSize } from '../canvas/insert';
 import { canvasApi } from '../canvas/CanvasView';
+import { isMobile } from '../store/uiState';
 
 const MAP_W = 240;
 const MAP_H = 150;
@@ -28,7 +29,8 @@ function fit(world: Rect) {
 
 /** Bottom-right map: minimap of the whole board and a legend of its territories. */
 export function MapPanel() {
-  const [open, setOpen] = useState(true);
+  // Phones start with the map folded so the canvas stays clear.
+  const [open, setOpen] = useState(() => !isMobile());
   const territories = useEditor((s) => s.board.territories);
   const list = useMemo(() => Object.values(territories).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })), [territories]);
   return (
@@ -125,7 +127,9 @@ function Minimap() {
     const f = frame.current;
     if (!f) return null;
     const b = ref.current!.getBoundingClientRect();
-    return { x: (e.clientX - b.left - f.ox) / f.s, y: (e.clientY - b.top - f.oy) / f.s };
+    // The minimap may be drawn smaller than MAP_W on phones.
+    const k = MAP_W / b.width;
+    return { x: ((e.clientX - b.left) * k - f.ox) / f.s, y: ((e.clientY - b.top) * k - f.oy) / f.s };
   };
   const centerOn = (p: { x: number; y: number }) => {
     const cam = editor.getState().camera;

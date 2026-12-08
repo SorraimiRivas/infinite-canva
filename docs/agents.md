@@ -41,6 +41,19 @@ Open the app (`npm run dev`, then http://localhost:5173). It connects to the
 running MCP server by itself; the top bar shows **Agent connected**. Every
 agent change is one undo step in the app.
 
+### Hosted copy (e.g. Vercel)
+
+The app also works when hosted, but the agent still runs on your computer.
+Click **Connect agent** in the top bar (your browser may ask to allow access
+to local devices) and start the MCP server with your site's address allowed:
+
+```json
+"env": { "ICS_ALLOWED_ORIGINS": "https://your-board.vercel.app" }
+```
+
+Boards live in each browser's local storage, so a hosted copy starts empty
+on every device; move boards with Export / Import.
+
 ## Options
 
 | Flag / env | Default | Meaning |

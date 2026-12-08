@@ -34,6 +34,8 @@ export interface ToolGesture {
   /** `samples` holds every pointer position the browser coalesced into this event, in world space. */
   move(p: Vec2, e: PointerEvent, samples?: { p: Vec2; e: PointerEvent }[]): void;
   up(p: Vec2, e: PointerEvent): void;
+  /** Abandon the gesture (e.g. a second finger turned it into a pinch). */
+  cancel?(): void;
 }
 
 const st = () => editor.getState();
@@ -335,6 +337,12 @@ export function startStroke(p: Vec2, e: PointerEvent): ToolGesture {
     up(q, ev) {
       add(q, ev);
       flush();
+    },
+    cancel() {
+      if (frame) cancelAnimationFrame(frame);
+      frame = 0;
+      // The stroke was added as one undo step; take it back.
+      actions.undo();
     },
   };
 }

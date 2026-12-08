@@ -11,9 +11,12 @@ import { startAutosave } from './persist/autosave';
 import { startTerritoryWatcher } from './store/territoryWatcher';
 import { MapPanel } from './ui/MapPanel';
 import { startAgentBridge } from './agent/host';
+import { closeDrawer, useIsMobile, useUi } from './store/uiState';
 
 export function App() {
   const [ready, setReady] = useState(false);
+  const drawer = useUi((s) => s.drawer);
+  const mobile = useIsMobile();
   const [saveStatus, setSaveStatus] = useState<'saving' | 'saved' | 'error' | 'idle'>('idle');
 
   useEffect(() => {
@@ -41,8 +44,15 @@ export function App() {
   return (
     <div className="app">
       <TopBar saveStatus={saveStatus} />
-      <main className="workspace">
+      <main
+        className={`workspace ${mobile ? 'mobile' : ''} ${drawer ? `drawer-${drawer}` : ''}`}
+        onClick={(e) => {
+          // On phones, placing something from the library returns you to the canvas.
+          if (mobile && drawer === 'library' && (e.target as HTMLElement).closest('.component, .asset')) closeDrawer();
+        }}
+      >
         <LibraryPanel />
+        {mobile && drawer && <div className="scrim" onClick={closeDrawer} />}
         <div className="stage">
           <CanvasView />
           <TextEditor />

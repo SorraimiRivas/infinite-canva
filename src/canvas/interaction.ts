@@ -149,6 +149,9 @@ export class Interaction {
     return null;
   }
 
+  /** Fingers are less precise than a mouse: handles get a bigger hit area on touch. */
+  private handleSlop = HANDLE;
+
   private hitHandle(screen: Vec2):
     | { kind: 'rotate'; item: Item }
     | { kind: 'resize'; item: Item; sx: number; sy: number }
@@ -159,7 +162,7 @@ export class Interaction {
     const sel = this.selectedItems();
     const near = (w: Vec2) => {
       const s = this.r.worldToScreen(w);
-      return Math.abs(s.x - screen.x) <= HANDLE && Math.abs(s.y - screen.y) <= HANDLE;
+      return Math.abs(s.x - screen.x) <= this.handleSlop && Math.abs(s.y - screen.y) <= this.handleSlop;
     };
     if (sel.length === 1) {
       const it = sel[0];
@@ -231,6 +234,15 @@ export class Interaction {
     el.setPointerCapture(e.pointerId);
     const s = this.state();
     const screen = this.local(e);
+    this.handleSlop = e.pointerType === 'touch' ? HANDLE * 2.5 : HANDLE;
+    if (e.pointerType === 'touch') {
+      this.touches.set(e.pointerId, screen);
+      if (this.touches.size === 2) {
+        this.startPinch();
+        return;
+      }
+      if (this.touches.size > 2 || this.pinch) return;
+    }
     const p = this.r.screenToWorld(screen);
     const editing = this.editingPath();
     if (editing && e.button === 0 && !this.panning()) {
@@ -316,11 +328,24 @@ export class Interaction {
     }
 
     if (!e.shiftKey) actions.select([]);
+    if (e.pointerType === 'touch') {
+      // On touch, dragging empty space moves the view.
+      this.gesture = { kind: 'pan', start: screen, cam: { x: s.camera.x, y: s.camera.y } };
+      return;
+    }
     this.gesture = { kind: 'marquee', start: p, base: e.shiftKey ? s.selection : [] };
   };
 
   private onPointerMove = (e: PointerEvent) => {
     const screen = this.local(e);
+    if (e.pointerType === 'touch' && this.touches.has(e.pointerId)) {
+      this.touches.set(e.pointerId, screen);
+      if (this.pinch) {
+        if (this.touches.size >= 2) this.movePinch();
+        return;
+      }
+      if (this.pinchTail.has(e.pointerId)) return;
+    }
     const p = this.r.screenToWorld(screen);
     const g = this.gesture;
 
@@ -468,6 +493,18 @@ export class Interaction {
   };
 
   private onPointerUp = (e: PointerEvent) => {
+    if (e.pointerType === 'touch') {
+      this.touches.delete(e.pointerId);
+      if (this.pinch || this.pinchTail.has(e.pointerId)) {
+        if (this.pinch && this.touches.size < 2) {
+          this.pinch = null;
+          for (const id of this.touches.keys()) this.pinchTail.add(id);
+        }
+        this.pinchTail.delete(e.pointerId);
+        if (this.r.canvas.hasPointerCapture(e.pointerId)) this.r.canvas.releasePointerCapture(e.pointerId);
+        return;
+      }
+    }
     if (this.tg) {
       this.tg.up(this.world(e), e);
       this.tg = null;
@@ -714,6 +751,41 @@ export class Interaction {
   }
 
   private flight = 0;
+
+  // ---------- touch: one finger pans empty space, two fingers pinch ----------
+  private touches = new Map<number, Vec2>();
+  private pinch: { d0: number; zoom0: number; world0: Vec2 } | null = null;
+  /** After a pinch, ignore the finger left on the glass until it lifts. */
+  private pinchTail = new Set<number>();
+
+  private startPinch() {
+    // Drop whatever the first finger started.
+    if (this.tg) {
+      this.tg.cancel?.();
+      this.tg = null;
+    }
+    const g = this.gesture;
+    if (g?.kind === 'move' && g.moved) {
+      const o = g.origins;
+      actions.updateItems([...o.keys()], (it) => o.get(it.id)!, { history: false });
+    }
+    this.gesture = null;
+    this.marquee = null;
+    const [a, b] = [...this.touches.values()];
+    const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    const cam = this.state().camera;
+    this.pinch = { d0: Math.max(10, Math.hypot(a.x - b.x, a.y - b.y)), zoom0: cam.zoom, world0: this.r.screenToWorld(mid) };
+    this.requestOverlay();
+  }
+
+  private movePinch() {
+    const pc = this.pinch!;
+    const [a, b] = [...this.touches.values()];
+    const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    const d = Math.hypot(a.x - b.x, a.y - b.y);
+    const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, (pc.zoom0 * d) / pc.d0));
+    actions.setCamera({ zoom, x: pc.world0.x - mid.x / zoom, y: pc.world0.y - mid.y / zoom });
+  }
 
   cancelFlight() {
     cancelAnimationFrame(this.flight);

@@ -1204,3 +1204,137 @@ input.legend-name {
     opacity: 0.3;
   }
 }
+.btn.ghost.agent-toggle {
+  margin-right: 8px;
+  border-color: transparent;
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+}
+.btn.ghost.agent-toggle:hover {
+  background: #f4f2ee;
+  color: var(--text);
+}
+
+/* ---------------------------------------------------------------- phones */
+.scrim {
+  display: none;
+}
+.btn.icon.on {
+  background: #eef2fd;
+  color: var(--accent);
+}
+.btn.icon.dot {
+  position: relative;
+}
+.btn.icon.dot::after {
+  content: '';
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+@media (max-width: 760px) {
+  .topbar {
+    gap: 4px;
+    padding: 0 8px;
+    padding-top: env(safe-area-inset-top);
+    height: calc(48px + env(safe-area-inset-top));
+  }
+  .board-name {
+    min-width: 0;
+    flex: 1 1 auto;
+    width: 0;
+  }
+  .topbar > .spacer,
+  .save-status {
+    display: none;
+  }
+  .agent-toggle,
+  .agent-status {
+    font-size: 0 !important;
+    gap: 0 !important;
+    padding: 6px !important;
+    margin-right: 0 !important;
+  }
+  .agent-status::before {
+    margin-right: 4px;
+  }
+
+  .workspace {
+    position: relative;
+  }
+  /* Side panels become drawers over the canvas. */
+  .workspace .library,
+  .workspace .inspector {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    z-index: 20;
+    width: min(88vw, 320px);
+    box-shadow: 0 12px 40px rgb(20 18 14 / 0.18);
+    transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .workspace .library {
+    left: 0;
+    transform: translateX(-105%);
+  }
+  .workspace .inspector {
+    right: 0;
+    transform: translateX(105%);
+  }
+  .workspace.drawer-library .library,
+  .workspace.drawer-inspector .inspector {
+    transform: none;
+  }
+  .scrim {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 15;
+    background: rgb(20 18 14 / 0.25);
+  }
+
+  /* Tools dock: compact and centered, safe from the home indicator. */
+  .dock {
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    padding: 4px;
+    gap: 0;
+    max-width: calc(100vw - 12px);
+  }
+  .dock .tool {
+    width: 36px;
+    height: 36px;
+  }
+  .dock .sep {
+    margin: 0 2px;
+  }
+  /* Zoom and map move to the top corners. */
+  .zoom-cluster {
+    top: 10px;
+    bottom: auto;
+    right: 10px;
+  }
+  .map-panel {
+    top: 10px;
+    bottom: auto;
+    left: 10px;
+    right: auto;
+    width: min(258px, calc(100vw - 110px));
+  }
+  .map-panel:not(.open) {
+    width: auto;
+  }
+  .map-panel .minimap {
+    width: calc(100% - 16px) !important;
+    height: auto !important;
+    aspect-ratio: 240 / 150;
+  }
+  .popup {
+    max-width: calc(100vw - 16px);
+  }
+}
