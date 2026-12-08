@@ -32,7 +32,7 @@ function fit(world: Rect) {
 /** Bottom-right map: minimap of the whole board and a legend of its territories. */
 export function MapPanel() {
   // Phones start with the map folded so the canvas stays clear.
-  const [open, setOpen] = useState(() => !isMobile());
+  const [open, setOpen] = useState(() => !isMobile() && window.innerWidth > 1180);
   const territories = useEditor((s) => s.board.territories);
   const list = useMemo(() => Object.values(territories).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })), [territories]);
   return (

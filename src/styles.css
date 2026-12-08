@@ -2314,3 +2314,112 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
 .map-head svg {
   color: var(--ink-muted);
 }
+
+/* ───────── Phone and tablet ───────── */
+/* Tablet widths: the library floats over the canvas like the inspector, so the board keeps its full width. */
+@media (min-width: 761px) and (max-width: 1180px) {
+  .workspace:not(.mobile) .library {
+    position: absolute;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    z-index: 6;
+    box-shadow: var(--shadow-pop);
+    animation: ics-slide-in-left var(--dur-panel) var(--ease-out);
+  }
+}
+@keyframes ics-slide-in-left {
+  from {
+    transform: translateX(-16px);
+    opacity: 0;
+  }
+}
+
+/* Touch: bigger targets, no hover-only affordances, no keyboard hints. */
+@media (pointer: coarse) {
+  :root {
+    --control-h: 36px;
+    --tool-h: 44px;
+  }
+  .tool.sm {
+    min-width: 36px;
+    height: 36px;
+  }
+  .menu-item,
+  .legend-row,
+  .cmd-item {
+    min-height: 44px;
+  }
+  .switch {
+    transform: scale(1.15);
+  }
+  .kbd,
+  .empty-help,
+  .dock .tool-group .caret {
+    display: none;
+  }
+  .search-btn .kbd {
+    display: none;
+  }
+  .workspace:not(.mobile) .map-panel {
+    bottom: 76px;
+  }
+  .swatches {
+    gap: 8px;
+  }
+  .popup .swatch {
+    width: 28px;
+    height: 28px;
+  }
+}
+@media (hover: none) {
+  .dock .tool-group:has(.tool.on) .caret {
+    display: inline-flex;
+  }
+}
+
+/* Phone: map and zoom live in the top corners (later map-mode rules pinned them to the bottom). */
+@media (max-width: 760px) {
+  .map-panel {
+    top: 10px;
+    bottom: auto;
+    left: 10px;
+    right: auto;
+    width: min(258px, calc(100vw - 110px));
+    max-height: calc(100% - 96px);
+    overflow: auto;
+  }
+  .map-panel:not(.open) {
+    width: auto;
+  }
+  .map-panel .minimap {
+    width: calc(100% - 12px) !important;
+  }
+  .zoom-cluster {
+    top: 10px;
+    bottom: auto;
+    right: 10px;
+  }
+  .compass {
+    bottom: calc(72px + env(safe-area-inset-bottom));
+    left: 12px;
+  }
+  .empty-board {
+    width: calc(100vw - 32px);
+  }
+  .dock {
+    bottom: calc(10px + env(safe-area-inset-bottom));
+  }
+  .toast {
+    bottom: calc(76px + env(safe-area-inset-bottom));
+  }
+  /* Tool options open as a sheet above the dock. */
+  .dock .popup {
+    left: 50%;
+    transform: translateX(-50%);
+    width: calc(100vw - 16px);
+    max-width: 420px;
+    max-height: 60vh;
+    overflow: auto;
+  }
+}
