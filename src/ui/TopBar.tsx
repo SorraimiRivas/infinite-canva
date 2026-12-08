@@ -1,119 +1,133 @@
 import { useEffect, useRef, useState } from 'react';
-import { actions, editor, useEditor } from '../store/store';
-import { downloadBoardFile, importBoardFile } from '../persist/boardFile';
-import { canvasApi } from '../canvas/CanvasView';
-import { ArrowClockwise, ArrowCounterClockwise, DownloadSimple, MapTrifold, Monitor, Moon, Sun, Robot, SidebarSimple, SlidersHorizontal, UploadSimple } from '@phosphor-icons/react';
-import { toggleDrawer, useIsMobile, useUi } from '../store/uiState';
+import { actions, useEditor } from '../store/store';
+import {
+  ArrowClockwise,
+  ArrowCounterClockwise,
+  CaretDown,
+  Compass,
+  DownloadSimple,
+  Keyboard,
+  MagnifyingGlass,
+  Monitor,
+  Moon,
+  PencilSimple,
+  Robot,
+  SidebarSimple,
+  SlidersHorizontal,
+  Sun,
+  UploadSimple,
+} from '@phosphor-icons/react';
+import { openCommandMenu, openShortcuts, toggleBoardPanel, toggleDrawer, toggleLibrary, useIsMobile, useShell, useUi } from '../store/uiState';
+import { exportBoard, importBoard } from './boardActions';
+import { MenuItem } from './Toolbar';
 import { setAgentBridge, useBridge } from '../agent/host';
-import { cycleTheme, useTheme } from '../theme/theme';
+import { setThemePref, useTheme } from '../theme/theme';
 
 export function TopBar({ saveStatus }: { saveStatus: 'saving' | 'saved' | 'error' | 'idle' }) {
   const name = useEditor((s) => s.board.name);
   const canUndo = useEditor((s) => s.past.length > 0);
   const canRedo = useEditor((s) => s.future.length > 0);
-  const fileRef = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState(false);
   const mobile = useIsMobile();
   const drawer = useUi((s) => s.drawer);
   const hasSelection = useEditor((s) => s.selection.length > 0);
-
-  const doExport = async () => {
-    setBusy(true);
-    try {
-      const { board, camera } = editor.getState();
-      await downloadBoardFile({ ...board, camera });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const doImport = async (file: File) => {
-    if (editor.getState().board.order.length && !confirm('Replace the current board with this file? Export first if you want to keep it.')) return;
-    setBusy(true);
-    try {
-      const board = await importBoardFile(await file.text());
-      actions.loadBoard(board);
-      requestAnimationFrame(() => canvasApi.interaction?.zoomToFit());
-    } catch (e) {
-      alert((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
+  const libraryOpen = useShell((s) => s.libraryOpen && !s.focusMode);
+  const boardPanel = useShell((s) => s.boardPanel && !s.focusMode);
+  const nameRef = useRef<HTMLInputElement>(null);
 
   return (
     <header className="topbar">
-      {mobile ? (
-        <button
-          type="button"
-          className={`btn icon ${drawer === 'library' ? 'on' : ''}`}
-          onClick={() => toggleDrawer('library')}
-          title="Components and assets"
-          aria-label="Components and assets"
-        >
-          <SidebarSimple size={18} />
-        </button>
-      ) : (
-        <span className="logo">
-          <MapTrifold size={20} weight="duotone" />
+      <button
+        type="button"
+        className={`btn icon ${(mobile ? drawer === 'library' : libraryOpen) ? 'on-soft' : ''}`}
+        onClick={() => (mobile ? toggleDrawer('library') : toggleLibrary())}
+        title={mobile ? 'Components and assets' : 'Show or hide the library (⌘⇧L)'}
+        aria-label="Components and assets"
+      >
+        <SidebarSimple size={16} />
+      </button>
+      <BoardMenu onRename={() => nameRef.current?.select()} />
+      <input ref={nameRef} className="board-name" value={name} onChange={(e) => actions.renameBoard(e.target.value)} aria-label="Board name" />
+      {!mobile && (
+        <span className={`save-status ${saveStatus}`}>
+          {saveStatus === 'saving' ? 'Saving…' : saveStatus === 'error' ? 'Save failed' : saveStatus === 'saved' ? 'Saved' : ''}
         </span>
       )}
-      <input className="board-name" value={name} onChange={(e) => actions.renameBoard(e.target.value)} aria-label="Board name" />
-      <span className={`save-status ${saveStatus}`}>
-        {saveStatus === 'saving' ? 'Saving…' : saveStatus === 'error' ? 'Save failed' : saveStatus === 'saved' ? 'Saved locally' : ''}
-      </span>
       <span className="spacer" />
-      <AgentStatus />
-      <button type="button" className="btn icon" disabled={!canUndo} onClick={actions.undo} title="Undo (⌘/Ctrl Z)" aria-label="Undo">
+      {!mobile && <AgentStatus />}
+      {!mobile && <span className="topbar-divider" />}
+      <button type="button" className="btn icon" disabled={!canUndo} onClick={actions.undo} title="Undo (⌘Z)" aria-label="Undo">
         <ArrowCounterClockwise size={16} />
       </button>
-      <button type="button" className="btn icon" disabled={!canRedo} onClick={actions.redo} title="Redo (⌘/Ctrl ⇧ Z)" aria-label="Redo">
+      <button type="button" className="btn icon" disabled={!canRedo} onClick={actions.redo} title="Redo (⌘⇧Z)" aria-label="Redo">
         <ArrowClockwise size={16} />
       </button>
-      <ThemeButton />
-      <button type="button" className={`btn ${mobile ? 'icon' : ''}`} disabled={busy} onClick={() => fileRef.current?.click()} title="Import a board file">
-        <UploadSimple size={16} />
-        {!mobile && 'Import'}
-      </button>
-      <button type="button" className={`btn primary ${mobile ? 'icon' : ''}`} disabled={busy} onClick={doExport} title="Export board file">
-        <DownloadSimple size={16} />
-        {!mobile && 'Export board'}
-      </button>
-      {mobile && (
-        <button
-          type="button"
-          className={`btn icon ${drawer === 'inspector' ? 'on' : ''} ${hasSelection ? 'dot' : ''}`}
-          onClick={() => toggleDrawer('inspector')}
-          title="Properties"
-          aria-label="Properties"
-        >
-          <SlidersHorizontal size={18} />
+      {mobile ? (
+        <button type="button" className="btn icon" onClick={() => openCommandMenu()} title="Search" aria-label="Search">
+          <MagnifyingGlass size={16} />
+        </button>
+      ) : (
+        <button type="button" className="btn ghost search-btn" onClick={() => openCommandMenu()} title="Command menu">
+          <MagnifyingGlass size={15} />
+          Search
+          <kbd className="kbd">⌘K</kbd>
         </button>
       )}
-      <input
-        ref={fileRef}
-        type="file"
-        accept=".json,application/json"
-        hidden
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          if (f) void doImport(f);
-          e.target.value = '';
-        }}
-      />
+      <button
+        type="button"
+        className={`btn icon ${(mobile ? drawer === 'inspector' : boardPanel) ? 'on-soft' : ''} ${mobile && hasSelection ? 'dot' : ''}`}
+        onClick={() => (mobile ? toggleDrawer('inspector') : toggleBoardPanel())}
+        title={mobile ? 'Properties' : 'Board details'}
+        aria-label={mobile ? 'Properties' : 'Board details'}
+      >
+        <SlidersHorizontal size={16} />
+      </button>
     </header>
   );
 }
 
-/** One button that cycles Night → Day → System. */
-function ThemeButton() {
+/** The compass button: board actions, theme and help. */
+function BoardMenu({ onRename }: { onRename: () => void }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
   const pref = useTheme((s) => s.pref);
-  const label = pref === 'night' ? 'Night theme' : pref === 'day' ? 'Day theme' : 'Theme follows your system';
-  const Icon = pref === 'night' ? Moon : pref === 'day' ? Sun : Monitor;
+  const agentOn = useBridge((s) => s.enabled);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    window.addEventListener('pointerdown', onDown, true);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('pointerdown', onDown, true);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+  const pick = (fn: () => void) => () => {
+    setOpen(false);
+    fn();
+  };
   return (
-    <button type="button" className="btn icon" onClick={cycleTheme} title={`${label}. Click to switch.`} aria-label={label}>
-      <Icon size={16} />
-    </button>
+    <div className="board-menu" ref={ref}>
+      <button type="button" className={`board-menu-btn ${open ? 'open' : ''}`} onClick={() => setOpen(!open)} aria-label="Board menu" aria-expanded={open}>
+        <Compass size={18} weight="fill" className="brand-mark" />
+        <CaretDown size={11} weight="bold" />
+      </button>
+      {open && (
+        <div className="popup down" role="menu">
+          <MenuItem icon={<PencilSimple size={16} />} label="Rename" onClick={pick(onRename)} />
+          <MenuItem icon={<DownloadSimple size={16} />} label="Export board" hint="⌘E" onClick={pick(() => void exportBoard())} />
+          <MenuItem icon={<UploadSimple size={16} />} label="Import board…" onClick={pick(importBoard)} />
+          <div className="menu-sep" />
+          <div className="menu-label">Theme</div>
+          <MenuItem icon={<Moon size={16} />} label="Night" checked={pref === 'night'} onClick={pick(() => setThemePref('night'))} />
+          <MenuItem icon={<Sun size={16} />} label="Day" checked={pref === 'day'} onClick={pick(() => setThemePref('day'))} />
+          <MenuItem icon={<Monitor size={16} />} label="Match system" checked={pref === 'system'} onClick={pick(() => setThemePref('system'))} />
+          <div className="menu-sep" />
+          <MenuItem icon={<Robot size={16} />} label={agentOn ? 'Disconnect agent' : 'Connect agent'} onClick={pick(() => setAgentBridge(!agentOn))} />
+          <MenuItem icon={<Keyboard size={16} />} label="Keyboard shortcuts" hint="?" onClick={pick(() => openShortcuts())} />
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -137,7 +151,7 @@ function AgentStatus() {
         title="Let an AI agent on this computer read and edit the board through the local MCP server (see docs/agents.md). Your browser may ask to allow access to local devices."
         onClick={() => setAgentBridge(true)}
       >
-        <Robot size={15} />
+        <span className="status-dot" />
         Connect agent
       </button>
     );
@@ -145,13 +159,13 @@ function AgentStatus() {
   if (status !== 'connected')
     return (
       <button type="button" className="btn ghost agent-toggle" title="Looking for a local MCP server. Click to stop." onClick={() => setAgentBridge(false)}>
-        <Robot size={15} />
+        <span className="status-dot warn" />
         Waiting for agent…
       </button>
     );
   return (
     <span className={`agent-status ${busy ? 'busy' : ''}`} title="An agent can read and edit this board through MCP. Undo reverts its changes.">
-      <Robot size={15} weight="duotone" />
+      <span className="status-dot ok" />
       Agent connected
     </span>
   );

@@ -1,3 +1,4 @@
+import { openShortcuts } from '../store/uiState';
 import type { ArrowItem, Item, PathItem, Source } from '../model/types';
 import { arrowFromEnds, autoHandles, pathFromWorld, pathNodesWorld, resamplePathNodes } from '../model/curves';
 import { deleteNode, editPath, setNodeKind } from '../canvas/tools';
@@ -34,6 +35,7 @@ import {
   TextAlignRight,
   Trash,
   X,
+  Keyboard,
 } from '@phosphor-icons/react';
 import { ColorField, NumberField, Row, Section, Segmented, Toggle } from './fields';
 
@@ -763,14 +765,11 @@ function BoardPanel() {
           Zoom to fit everything
         </button>
       </Section>
-      <Section title="Tips">
-        <ul className="tips">
-          <li>Drop images, GIFs or videos anywhere, or paste them.</li>
-          <li>Paste a URL to make a link card. Double-click empty space for a text note.</li>
-          <li>Scroll to pan, Ctrl/⌘ + scroll or pinch to zoom, hold Space to drag.</li>
-          <li>Shift-click or drag a box to select several. Shift while resizing frees the aspect ratio.</li>
-          <li>⌘/Ctrl + Z undo, ⌘/Ctrl + D duplicate, [ ] send back or front, Shift+1 fit all.</li>
-        </ul>
+      <Section title="Help">
+        <button type="button" className="btn block" onClick={() => openShortcuts()}>
+          <Keyboard size={16} />
+          Keyboard shortcuts
+        </button>
       </Section>
     </aside>
   );
