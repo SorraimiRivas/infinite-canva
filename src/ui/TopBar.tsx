@@ -1,8 +1,9 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { actions, editor, useEditor } from '../store/store';
 import { downloadBoardFile, importBoardFile } from '../persist/boardFile';
 import { canvasApi } from '../canvas/CanvasView';
-import { ArrowClockwise, ArrowCounterClockwise, DownloadSimple, MapTrifold, UploadSimple } from '@phosphor-icons/react';
+import { ArrowClockwise, ArrowCounterClockwise, DownloadSimple, MapTrifold, Robot, UploadSimple } from '@phosphor-icons/react';
+import { useBridge } from '../agent/host';
 
 export function TopBar({ saveStatus }: { saveStatus: 'saving' | 'saved' | 'error' | 'idle' }) {
   const name = useEditor((s) => s.board.name);
@@ -45,6 +46,7 @@ export function TopBar({ saveStatus }: { saveStatus: 'saving' | 'saved' | 'error
         {saveStatus === 'saving' ? 'Saving…' : saveStatus === 'error' ? 'Save failed' : saveStatus === 'saved' ? 'Saved locally' : ''}
       </span>
       <span className="spacer" />
+      <AgentStatus />
       <button type="button" className="btn icon" disabled={!canUndo} onClick={actions.undo} title="Undo (⌘/Ctrl Z)" aria-label="Undo">
         <ArrowCounterClockwise size={16} />
       </button>
@@ -71,5 +73,25 @@ export function TopBar({ saveStatus }: { saveStatus: 'saving' | 'saved' | 'error
         }}
       />
     </header>
+  );
+}
+
+/** Shows when an agent's MCP server is connected to this board. */
+function AgentStatus() {
+  const status = useBridge((s) => s.status);
+  const lastCall = useBridge((s) => s.lastCall);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!lastCall) return;
+    setBusy(true);
+    const t = setTimeout(() => setBusy(false), 1500);
+    return () => clearTimeout(t);
+  }, [lastCall]);
+  if (status !== 'connected') return null;
+  return (
+    <span className={`agent-status ${busy ? 'busy' : ''}`} title="An agent can read and edit this board through MCP. Undo reverts its changes.">
+      <Robot size={15} weight="duotone" />
+      Agent connected
+    </span>
   );
 }

@@ -1175,3 +1175,32 @@ input.legend-name {
   height: 10px;
   border-radius: 3px;
 }
+
+/* ---------------------------------------------------------------- agent status */
+.agent-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 8px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #e8f4ec;
+  color: #2f6b44;
+  font-size: 12px;
+  font-weight: 500;
+}
+.agent-status::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #3fa266;
+}
+.agent-status.busy::before {
+  animation: agent-pulse 0.8s ease-in-out infinite alternate;
+}
+@keyframes agent-pulse {
+  to {
+    opacity: 0.3;
+  }
+}

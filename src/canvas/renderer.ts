@@ -1,4 +1,4 @@
-import { Application, Container, Graphics, Text } from 'pixi.js';
+import { Application, Container, Graphics, Rectangle, Text } from 'pixi.js';
 import { groupingOf, territoryShape } from '../model/territories';
 import type { Board, Camera, Id, Item, PathItem, Vec2 } from '../model/types';
 import { add, pathNodesWorld, pathPolyline } from '../model/curves';
@@ -168,6 +168,50 @@ export class Renderer {
       v.label.alpha = a;
       v.label.visible = v.g.visible = a > 0.01;
       v.label.scale.set(1 / z);
+    }
+  }
+
+  /**
+   * Render a world rect to a JPEG for agents. Areas are drawn fully when
+   * `showAreas`, whatever the current zoom.
+   */
+  snapshot(r: Rect, maxSide: number, showAreas: boolean) {
+    const pad = Math.max(24, Math.max(r.w, r.h) * 0.04);
+    const frame = new Rectangle(r.x - pad, r.y - pad, r.w + pad * 2, r.h + pad * 2);
+    const scale = Math.min(4, maxSide / Math.max(frame.width, frame.height));
+    const saved = [...this.regionViews.values()].map((v) => [v, v.g.alpha, v.g.visible] as const);
+    for (const [v] of saved) {
+      v.g.alpha = v.label.alpha = showAreas ? 1 : 0;
+      v.g.visible = v.label.visible = showAreas;
+      v.label.scale.set(1 / scale);
+    }
+    const ws = this.world.scale.x;
+    const wp = { x: this.world.position.x, y: this.world.position.y };
+    this.world.scale.set(1);
+    this.world.position.set(0, 0);
+    try {
+      const canvas = this.app.renderer.extract.canvas({
+        target: this.world,
+        frame,
+        resolution: scale,
+        clearColor: '#f4f2ee',
+      }) as HTMLCanvasElement;
+      const url = canvas.toDataURL('image/jpeg', 0.85);
+      return {
+        mime: 'image/jpeg',
+        base64: url.slice(url.indexOf(',') + 1),
+        width: canvas.width,
+        height: canvas.height,
+        region: [Math.round(frame.x), Math.round(frame.y), Math.round(frame.width), Math.round(frame.height)],
+      };
+    } finally {
+      this.world.scale.set(ws);
+      this.world.position.set(wp.x, wp.y);
+      for (const [v, a, vis] of saved) {
+        v.g.alpha = v.label.alpha = a;
+        v.g.visible = v.label.visible = vis;
+      }
+      this.updateTerritoryFade();
     }
   }
 
