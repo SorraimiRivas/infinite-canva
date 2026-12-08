@@ -1,8 +1,9 @@
 import { createStore, useStore } from 'zustand';
 import type { AssetMeta, Board, Camera, Id, Item } from '../model/types';
 import { createBoard } from '../model/factory';
+import { syncArrows } from '../model/curves';
 
-export type Tool = 'select' | 'hand' | 'text';
+export type Tool = 'select' | 'hand' | 'text' | 'arrow' | 'draw' | 'pen';
 
 interface Snapshot {
   items: Board['items'];
@@ -14,8 +15,10 @@ export interface EditorState {
   board: Board;
   selection: Id[];
   tool: Tool;
-  /** Text item currently edited in place. */
+  /** Item edited in place: a text note's text, or a pen path's points. */
   editingId: Id | null;
+  /** Selected point while editing a pen path. */
+  nodeId: Id | null;
   /** Live camera. Copied into board.camera on save. */
   camera: Camera;
   past: Snapshot[];
@@ -33,6 +36,7 @@ export const editor = createStore<EditorState>(() => {
     selection: [],
     tool: 'select',
     editingId: null,
+    nodeId: null,
     camera: board.camera,
     past: [],
     future: [],
@@ -67,6 +71,8 @@ export function checkpoint(coalesceKey?: string) {
 
 function commitBoard(patch: Partial<Board>) {
   const b = get().board;
+  // Keep arrows attached to the items they connect.
+  if (patch.items) patch = { ...patch, items: syncArrows(patch.items, b.items) };
   set({ board: { ...b, ...patch, updatedAt: Date.now() } });
 }
 
@@ -86,7 +92,11 @@ export const actions = {
   },
 
   setEditing(id: Id | null) {
-    set({ editingId: id });
+    set({ editingId: id, nodeId: null });
+  },
+
+  selectNode(id: Id | null) {
+    set({ nodeId: id });
   },
 
   /** Add files to the library. Existing entries keep their metadata. */

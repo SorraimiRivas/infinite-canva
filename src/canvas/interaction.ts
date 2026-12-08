@@ -1,7 +1,27 @@
 import type { AssetMeta, Id, Item, Vec2 } from '../model/types';
-import { aabb, hitItem, rectFromPoints, rectsIntersect, unionRects, type Rect } from '../model/geometry';
-import { arrowEnds, arrowWithEnds, newId } from '../model/factory';
-import type { ArrowItem } from '../model/types';
+import { aabb, rectFromPoints, rectsIntersect, unionRects, type Rect } from '../model/geometry';
+import { arrowEnds, newId } from '../model/factory';
+import type { ArrowItem, PathItem } from '../model/types';
+import {
+  arrowMidHandle,
+  deleteNode,
+  editPath,
+  finishPen,
+  hints,
+  hitPathPart,
+  hitTestItem,
+  pathDoubleClick,
+  pen,
+  penDown,
+  scaleGeometry,
+  startArrow,
+  startBendDrag,
+  startEndpointDrag,
+  startPartDrag,
+  startStroke,
+  type ToolGesture,
+} from './tools';
+import { arrowFromEnds, pathNodesWorld } from '../model/curves';
 import { assetDragType, componentDragType, placeAsset, placeComponent, type ComponentId } from './insert';
 import { actions, checkpoint, editor } from '../store/store';
 import { CORNERS, HANDLE, handlePositions, keepsAspect, rotateHandle, type Renderer } from './renderer';
@@ -13,7 +33,7 @@ const MIN_ZOOM = 0.02;
 const MAX_ZOOM = 8;
 const CLIP_MARKER = 'infinite-canvas-story/items:';
 
-type Frame = { x: number; y: number; w: number; h: number; arrow?: ArrowItem };
+type Frame = { x: number; y: number; w: number; h: number; arrow?: ArrowItem; orig: Item };
 
 type Gesture =
   | { kind: 'pan'; start: Vec2; cam: { x: number; y: number } }
@@ -21,7 +41,6 @@ type Gesture =
   | { kind: 'resize'; sx: number; sy: number; item: Item; anchor: Vec2; started: boolean }
   | { kind: 'groupResize'; sx: number; sy: number; bounds: Rect; origins: Map<Id, Frame>; started: boolean }
   | { kind: 'rotate'; item: Item; started: boolean }
-  | { kind: 'endpoint'; item: ArrowItem; end: 'start' | 'end'; started: boolean }
   | { kind: 'marquee'; start: Vec2; base: Id[] };
 
 const isEditable = (t: EventTarget | null) =>
@@ -37,6 +56,8 @@ function resizeCursor(sx: number, sy: number, rotation: number) {
 /** Pointer, wheel, keyboard, drop and clipboard handling for the canvas. */
 export class Interaction {
   private gesture: Gesture | null = null;
+  /** Gesture owned by a drawing tool (arrow, draw, pen, point editing). */
+  private tg: ToolGesture | null = null;
   private hoverId: Id | null = null;
   private marquee: Rect | null = null;
   private spaceDown = false;
@@ -69,6 +90,27 @@ export class Interaction {
     on(document, 'copy', this.onCopy);
     on(document, 'cut', this.onCut);
     on(document, 'paste', this.onPaste);
+    // Leaving the pen tool finishes the path being drawn.
+    this.cleanup.push(
+      editor.subscribe((s, prev) => {
+        if (s.tool !== prev.tool && prev.tool === 'pen' && pen.draftId) finishPen();
+        if (s.tool !== prev.tool) this.setCursor(this.toolCursor());
+      }),
+    );
+  }
+
+  private toolCursor() {
+    const t = this.state().tool;
+    if (t === 'hand') return 'grab';
+    if (t === 'text') return 'text';
+    if (t === 'arrow' || t === 'draw' || t === 'pen') return 'crosshair';
+    return 'default';
+  }
+
+  private editingPath(): PathItem | null {
+    const s = this.state();
+    const it = s.editingId ? s.board.items[s.editingId] : null;
+    return it && it.type === 'path' ? it : null;
   }
 
   destroy() {
@@ -101,10 +143,8 @@ export class Interaction {
     for (let i = board.order.length - 1; i >= 0; i--) {
       const it = board.items[board.order[i]];
       if (!it) continue;
-      if (it.type === 'arrow') {
-        const { a, b } = arrowEnds(it);
-        if (distToSegment(p, a, b) <= Math.max(it.strokeWidth / 2 + pad, 6 / camera.zoom)) return it;
-      } else if (hitItem(it, p, pad)) return it;
+      const tol = it.type === 'arrow' || it.type === 'stroke' || it.type === 'path' ? Math.max(pad, 6 / camera.zoom) : pad;
+      if (hitTestItem(it, p, tol)) return it;
     }
     return null;
   }
@@ -114,6 +154,7 @@ export class Interaction {
     | { kind: 'resize'; item: Item; sx: number; sy: number }
     | { kind: 'groupResize'; sx: number; sy: number; bounds: Rect }
     | { kind: 'endpoint'; item: ArrowItem; end: 'start' | 'end' }
+    | { kind: 'bend'; item: ArrowItem }
     | null {
     const sel = this.selectedItems();
     const near = (w: Vec2) => {
@@ -127,6 +168,7 @@ export class Interaction {
         const { a, b } = arrowEnds(it);
         if (near(b)) return { kind: 'endpoint', item: it, end: 'end' };
         if (near(a)) return { kind: 'endpoint', item: it, end: 'start' };
+        if (near(arrowMidHandle(it))) return { kind: 'bend', item: it };
         return null;
       }
       if (near(rotateHandle(it, this.state().camera.zoom))) return { kind: 'rotate', item: it };
@@ -152,7 +194,10 @@ export class Interaction {
         hoverId: this.gesture ? null : this.hoverId,
         marquee: this.marquee,
         editingId: s.editingId,
-        showHandles: !this.gesture || this.gesture.kind === 'resize' || this.gesture.kind === 'groupResize',
+        showHandles: (!this.gesture && !this.tg) || this.gesture?.kind === 'resize' || this.gesture?.kind === 'groupResize',
+        bindTargetId: hints.bindTargetId,
+        pen: pen.draftId && pen.cursor ? { pathId: pen.draftId, cursor: pen.cursor } : null,
+        pathEdit: this.editingPath() ? { item: this.editingPath()!, nodeId: s.nodeId } : null,
       });
     });
   };
@@ -184,9 +229,21 @@ export class Interaction {
     const el = this.r.canvas;
     el.setPointerCapture(e.pointerId);
     const s = this.state();
-    if (s.editingId) actions.setEditing(null);
     const screen = this.local(e);
     const p = this.r.screenToWorld(screen);
+    const editing = this.editingPath();
+    if (editing && e.button === 0 && !this.panning()) {
+      const part = hitPathPart(editing, p, s.nodeId);
+      if (part) {
+        e.preventDefault();
+        this.tg = startPartDrag(editing, part, e);
+        if (!this.tg) actions.selectNode(null);
+        this.requestOverlay();
+        return;
+      }
+      if (this.hitTest(p)?.id === editing.id) return;
+    }
+    if (s.editingId) actions.setEditing(null);
 
     if (e.button === 1 || e.button === 2 || (e.button === 0 && this.panning())) {
       this.gesture = { kind: 'pan', start: screen, cam: { x: s.camera.x, y: s.camera.y } };
@@ -194,6 +251,14 @@ export class Interaction {
       return;
     }
     if (e.button !== 0) return;
+
+    if (s.tool === 'arrow' || s.tool === 'draw' || s.tool === 'pen') {
+      e.preventDefault();
+      actions.select([]);
+      this.tg = s.tool === 'arrow' ? startArrow(p) : s.tool === 'draw' ? startStroke(p, e) : penDown(p);
+      this.requestOverlay();
+      return;
+    }
 
     if (s.tool === 'text') {
       // Keep the browser from moving focus off the new note's editor on mousedown.
@@ -205,7 +270,11 @@ export class Interaction {
 
     const h = this.hitHandle(screen);
     if (h?.kind === 'endpoint') {
-      this.gesture = { kind: 'endpoint', item: h.item, end: h.end, started: false };
+      this.tg = startEndpointDrag(h.item, h.end);
+      return;
+    }
+    if (h?.kind === 'bend') {
+      this.tg = startBendDrag(h.item);
       return;
     }
     if (h?.kind === 'rotate') {
@@ -220,7 +289,7 @@ export class Interaction {
     }
     if (h?.kind === 'groupResize') {
       const origins = new Map(
-        this.selectedItems().map((i) => [i.id, { x: i.x, y: i.y, w: i.w, h: i.h, arrow: i.type === 'arrow' ? i : undefined }]),
+        this.selectedItems().map((i) => [i.id, { x: i.x, y: i.y, w: i.w, h: i.h, arrow: i.type === 'arrow' ? i : undefined, orig: i }]),
       );
       this.gesture = { kind: 'groupResize', sx: h.sx, sy: h.sy, bounds: h.bounds, origins, started: false };
       return;
@@ -254,7 +323,28 @@ export class Interaction {
     const p = this.r.screenToWorld(screen);
     const g = this.gesture;
 
+    if (this.tg) {
+      this.tg.move(p, e);
+      this.requestOverlay();
+      return;
+    }
+    if (!g && this.state().tool === 'pen' && pen.draftId) {
+      pen.cursor = p;
+      this.requestOverlay();
+    }
+
     if (!g) {
+      const tool = this.state().tool;
+      if (tool === 'arrow' || tool === 'draw' || tool === 'pen') {
+        this.setCursor('crosshair');
+        return;
+      }
+      const ep = this.editingPath();
+      if (ep) {
+        const part = hitPathPart(ep, p, this.state().nodeId);
+        this.setCursor(part?.kind === 'segment' ? 'copy' : part ? 'move' : 'default');
+        return;
+      }
       if (this.panning()) {
         this.setCursor('grab');
         return;
@@ -264,7 +354,7 @@ export class Interaction {
         return;
       }
       const h = this.hitHandle(screen);
-      if (h?.kind === 'rotate' || h?.kind === 'endpoint') this.setCursor('crosshair');
+      if (h?.kind === 'rotate' || h?.kind === 'endpoint' || h?.kind === 'bend') this.setCursor('crosshair');
       else if (h?.kind === 'resize') this.setCursor(resizeCursor(h.sx, h.sy, h.item.rotation));
       else if (h?.kind === 'groupResize') this.setCursor(resizeCursor(h.sx, h.sy, 0));
       else this.setCursor('default');
@@ -286,6 +376,18 @@ export class Interaction {
           if (Math.hypot(dx, dy) * z < 3) return;
           g.moved = true;
           checkpoint();
+          // Arrows dragged without the items they connect let go of them.
+          const { board } = this.state();
+          const unbind = [...g.origins.keys()].filter((id) => board.items[id]?.type === 'arrow');
+          actions.updateItems(
+            unbind,
+            (it) => {
+              const ar = it as ArrowItem;
+              const keep = (end: ArrowItem['start']) => (end.itemId && !g.origins.has(end.itemId) ? { point: end.point } : end);
+              return { start: keep(ar.start), end: keep(ar.end) } as Partial<Item>;
+            },
+            { history: false },
+          );
         }
         if (e.shiftKey) Math.abs(dx) > Math.abs(dy) ? (dy = 0) : (dx = 0);
         actions.updateItems(
@@ -303,7 +405,7 @@ export class Interaction {
           g.started = true;
           checkpoint();
         }
-        actions.updateItems([g.item.id], resizeFrame(g.item, g.sx, g.sy, g.anchor, p, e.shiftKey), { history: false });
+        actions.updateItems([g.item.id], scaleGeometry(g.item, resizeFrame(g.item, g.sx, g.sy, g.anchor, p, e.shiftKey)), { history: false });
         break;
       }
       case 'groupResize': {
@@ -326,31 +428,13 @@ export class Interaction {
             if (it.type === 'arrow' && o.arrow) {
               const scaleP = (q: Vec2) => ({ x: ax + (q.x - ax) * s, y: ay + (q.y - ay) * s });
               const { a, b } = arrowEnds(o.arrow);
-              return arrowWithEnds(it, scaleP(a), scaleP(b));
+              return arrowFromEnds(it as ArrowItem, scaleP(a), scaleP(b));
             }
             if (it.type === 'text') return { ...next, fontSize: Math.max(4, Math.round(it.fontSize * (next.w / it.w) * 10) / 10) };
-            return next;
+            return scaleGeometry(o.orig, next);
           },
           { history: false },
         );
-        break;
-      }
-      case 'endpoint': {
-        if (!g.started) {
-          g.started = true;
-          checkpoint();
-        }
-        const { a, b } = arrowEnds(g.item);
-        const fixed = g.end === 'end' ? a : b;
-        let q = p;
-        if (e.shiftKey) {
-          const step = Math.PI / 12;
-          const ang = Math.round(Math.atan2(p.y - fixed.y, p.x - fixed.x) / step) * step;
-          const len = Math.hypot(p.x - fixed.x, p.y - fixed.y);
-          q = { x: fixed.x + Math.cos(ang) * len, y: fixed.y + Math.sin(ang) * len };
-        }
-        q = { x: Math.round(q.x), y: Math.round(q.y) };
-        actions.updateItems([g.item.id], g.end === 'end' ? arrowWithEnds(g.item, a, q) : arrowWithEnds(g.item, q, b), { history: false });
         break;
       }
       case 'rotate': {
@@ -380,6 +464,10 @@ export class Interaction {
   };
 
   private onPointerUp = (e: PointerEvent) => {
+    if (this.tg) {
+      this.tg.up(this.world(e), e);
+      this.tg = null;
+    }
     const g = this.gesture;
     this.gesture = null;
     this.marquee = null;
@@ -390,7 +478,37 @@ export class Interaction {
 
   private onDoubleClick = (e: MouseEvent) => {
     const p = this.world(e);
+    const s = this.state();
+    if (s.tool === 'pen') {
+      // The two clicks of a double-click each added a point; drop the duplicate.
+      const path = pen.draftId ? (s.board.items[pen.draftId] as PathItem | undefined) : undefined;
+      if (path && path.nodes.length >= 3) {
+        const nodes = pathNodesWorld(path);
+        const [a, b] = nodes.slice(-2);
+        if (Math.hypot(a.point.x - b.point.x, a.point.y - b.point.y) * s.camera.zoom < 6) {
+          actions.updateItems([path.id], { nodes: path.nodes.slice(0, -1) }, { history: false });
+        }
+      }
+      finishPen();
+      return;
+    }
+    if (s.tool !== 'select') return;
+    const ep = this.editingPath();
+    if (ep) {
+      const part = hitPathPart(ep, p, s.nodeId);
+      if (part) pathDoubleClick(this.editingPath()!, part);
+      return;
+    }
     const hit = this.hitTest(p);
+    if (hit?.type === 'path' && !hit.locked) {
+      editPath(hit);
+      return;
+    }
+    if (hit?.type === 'arrow' && !hit.locked) {
+      actions.select([hit.id]);
+      actions.setEditing(hit.id);
+      return;
+    }
     if (hit?.type === 'text' && !hit.locked) {
       actions.select([hit.id]);
       actions.setEditing(hit.id);
@@ -541,22 +659,34 @@ export class Interaction {
     }
     if (mod) return;
 
+    const ep = this.editingPath();
     if (k === 'delete' || k === 'backspace') {
-      actions.deleteItems(s.selection);
       e.preventDefault();
-    } else if (k === 'escape') {
-      actions.select([]);
-      actions.setTool('select');
+      if (ep && s.nodeId) deleteNode(ep, s.nodeId);
+      else if (!ep) actions.deleteItems(s.selection);
+    } else if (k === 'escape' || (k === 'enter' && (ep || pen.draftId))) {
+      e.preventDefault();
+      if (pen.draftId) finishPen();
+      else if (ep) actions.setEditing(null);
+      else {
+        actions.select([]);
+        actions.setTool('select');
+      }
     } else if (k === 'v') actions.setTool('select');
+    else if (k === 'a') actions.setTool('arrow');
+    else if (k === 'd') actions.setTool('draw');
+    else if (k === 'p') actions.setTool('pen');
     else if (k === 'h') actions.setTool('hand');
     else if (k === 't') actions.setTool('text');
     else if (e.key === '!' || (e.shiftKey && e.code === 'Digit1')) this.zoomToFit();
     else if (e.key === '@' || (e.shiftKey && e.code === 'Digit2')) this.zoomToFit(true);
     else if (k === ']') actions.reorder(s.selection, e.altKey ? 'forward' : 'front');
     else if (k === '[') actions.reorder(s.selection, e.altKey ? 'backward' : 'back');
-    else if (k === 'enter' && s.selection.length === 1 && s.board.items[s.selection[0]]?.type === 'text') {
+    else if (k === 'enter' && s.selection.length === 1 && s.board.items[s.selection[0]]) {
       e.preventDefault();
-      actions.setEditing(s.selection[0]);
+      const it = s.board.items[s.selection[0]];
+      if (it.type === 'path') editPath(it);
+      else if (it.type === 'text' || it.type === 'arrow') actions.setEditing(it.id);
     } else if (k.startsWith('arrow') && s.selection.length) {
       e.preventDefault();
       const d = e.shiftKey ? 10 : 1;
@@ -634,10 +764,3 @@ function resizeFrame(it: Item, sx: number, sy: number, anchor: Vec2, p: Vec2, sh
   return { x: Math.round(cx - w / 2), y: Math.round(cy - h / 2), w: Math.round(w), h: Math.round(h) };
 }
 
-function distToSegment(p: Vec2, a: Vec2, b: Vec2): number {
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  const l2 = dx * dx + dy * dy;
-  const t = l2 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2)) : 0;
-  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
-}

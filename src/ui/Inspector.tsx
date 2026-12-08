@@ -1,9 +1,13 @@
-import type { Item, Source } from '../model/types';
-import { arrowEnds, arrowWithEnds, createSource, domainOf, guessSourceKind, newId, normalizeUrl } from '../model/factory';
+import type { ArrowItem, Item, PathItem, Source } from '../model/types';
+import { arrowFromEnds, autoHandles, pathFromWorld, pathNodesWorld, resamplePathNodes } from '../model/curves';
+import { deleteNode, editPath, setNodeKind } from '../canvas/tools';
+import { arrowEnds, createSource, domainOf, guessSourceKind, newId, normalizeUrl } from '../model/factory';
 import { measureTextHeight } from '../canvas/textStyle';
 import { actions, editor, useEditor } from '../store/store';
 import { canvasApi } from '../canvas/CanvasView';
 import {
+  ArrowRight,
+  BezierCurve,
   ArrowSquareOut,
   ArrowUpRight,
   FilmStrip,
@@ -313,7 +317,7 @@ function TypeSection({ item }: { item: Item }) {
               min={1}
               onChange={(l) => {
                 const k = l / (len || 1);
-                set(item, 'length', arrowWithEnds(item, a, { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k }));
+                set(item, 'length', arrowFromEnds({ ...item, end: { point: item.end.point } }, a, { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k }));
               }}
             />
           </Row>
@@ -329,24 +333,173 @@ function TypeSection({ item }: { item: Item }) {
           <Row label="End">
             <Segmented value={item.endHead} options={heads} onChange={(endHead) => set(item, 'endHead', { endHead })} />
           </Row>
-          <p className="muted small">Drag the round handles to move either end. Hold Shift to snap the angle.</p>
+          <Row label="Style">
+            <Segmented
+              value={item.dash}
+              options={[
+                { value: 'solid', label: 'Solid' },
+                { value: 'dashed', label: 'Dashed' },
+                { value: 'dotted', label: 'Dotted' },
+              ]}
+              onChange={(dash) => set(item, 'dash', { dash })}
+            />
+          </Row>
+          <Row label="Curve">
+            <NumberField
+              value={item.bend}
+              onChange={(bend) => {
+                const next = { ...item, bend };
+                set(item, 'bend', arrowFromEnds(next, a, b));
+              }}
+            />
+          </Row>
+          <Row label="Label">
+            <input className="field" value={item.label} placeholder="then, cuts to…" onChange={(e) => set(item, 'label', { label: e.target.value })} />
+          </Row>
+          <ConnectionInfo arrow={item} />
+          <p className="muted small">Drag the end handles onto items to connect them, or the middle dot to curve. Shift snaps.</p>
         </Section>
       );
     }
     case 'stroke':
-    case 'path':
       return (
         <Section title="Stroke">
           <Row label="Width">
-            <NumberField value={item.strokeWidth} min={0.5} step={0.5} onChange={(strokeWidth) => set(item, 'strokeWidth', { strokeWidth })} />
+            <NumberField
+              value={item.strokeWidth}
+              min={0.5}
+              step={0.5}
+              onChange={(strokeWidth) => set(item, 'strokeWidth', { strokeWidth })}
+            />
           </Row>
           <Row label="Color">
             <ColorField value={item.color} onChange={(color) => set(item, 'color', { color })} />
           </Row>
-          {item.type === 'path' && <p className="muted small">{item.nodes.length} points. Point editing arrives in step 2.</p>}
+          <Row label="Smoothing">
+            <NumberField
+              value={Math.round(item.smoothing * 100)}
+              min={0}
+              max={100}
+              suffix="%"
+              onChange={(v) => set(item, 'smoothing', { smoothing: v / 100 })}
+            />
+          </Row>
+          <p className="muted small">{item.points.length} sampled points</p>
         </Section>
       );
+    case 'path':
+      return <PathSection path={item} />;
   }
+}
+
+function PathSection({ path }: { path: PathItem }) {
+  const editing = useEditor((s) => s.editingId === path.id);
+  const nodeId = useEditor((s) => s.nodeId);
+  const node = path.nodes.find((n) => n.id === nodeId);
+  const resample = (count: number) => {
+    const world = pathNodesWorld(path);
+    const nodes = resamplePathNodes({ ...path, nodes: world }, count, newId);
+    actions.updateItems([path.id], pathFromWorld(path, nodes), { coalesce: `${path.id}:points` });
+  };
+  const allKinds = (kind: 'corner' | 'smooth') => {
+    const world = pathNodesWorld(path);
+    const n = world.length;
+    const nodes = world.map((k, i) => {
+      if (kind === 'corner') return { ...k, kind, handleIn: { x: 0, y: 0 }, handleOut: { x: 0, y: 0 } };
+      const prev = path.closed || i > 0 ? world[(i - 1 + n) % n].point : null;
+      const next = path.closed || i < n - 1 ? world[(i + 1) % n].point : null;
+      return { ...k, kind, ...autoHandles(prev, k.point, next) };
+    });
+    actions.updateItems([path.id], pathFromWorld(path, nodes));
+  };
+  return (
+    <>
+      <Section title="Path">
+        <Row label="Points">
+          <NumberField value={path.nodes.length} min={path.closed ? 3 : 2} max={200} onChange={resample} />
+        </Row>
+        <div className="btn-row">
+          <button type="button" className="btn" onClick={() => allKinds('corner')} title="Make every point a sharp corner">
+            All corners
+          </button>
+          <button type="button" className="btn" onClick={() => allKinds('smooth')} title="Make every point a smooth curve">
+            All curves
+          </button>
+        </div>
+        <Row label="Closed">
+          <Toggle value={path.closed} onChange={(closed) => set(path, 'closed', { closed })} />
+        </Row>
+        <Row label="Corner radius">
+          <NumberField value={path.cornerRadius} min={0} onChange={(cornerRadius) => set(path, 'cornerRadius', { cornerRadius })} />
+        </Row>
+        <Row label="Width">
+          <NumberField value={path.strokeWidth} min={0} step={0.5} onChange={(strokeWidth) => set(path, 'strokeWidth', { strokeWidth })} />
+        </Row>
+        <Row label="Stroke">
+          <ColorField value={path.color} onChange={(color) => set(path, 'color', { color })} />
+        </Row>
+        <Row label="Fill">
+          <ColorField value={path.fill} allowNone onChange={(fill) => set(path, 'fill', { fill })} />
+        </Row>
+        <button
+          type="button"
+          className={`btn block ${editing ? 'primary' : ''}`}
+          onClick={() => (editing ? actions.setEditing(null) : editPath(path))}
+        >
+          <BezierCurve size={16} />
+          {editing ? 'Done editing points' : 'Edit points'}
+        </button>
+      </Section>
+      {editing && (
+        <Section title="Selected point">
+          {node ? (
+            <>
+              <Row label="Type">
+                <Segmented
+                  value={node.kind}
+                  options={[
+                    { value: 'corner', label: 'Corner' },
+                    { value: 'smooth', label: 'Smooth' },
+                    { value: 'symmetric', label: 'Symmetric' },
+                  ]}
+                  onChange={(kind) => setNodeKind(path, node.id, kind)}
+                />
+              </Row>
+              <button type="button" className="btn danger" onClick={() => deleteNode(path, node.id)}>
+                <Trash size={14} /> Delete point
+              </button>
+            </>
+          ) : (
+            <p className="muted small">Click a point to select it.</p>
+          )}
+          <ul className="tips">
+            <li>Drag points and their handles. Alt-drag a handle to break it into a corner.</li>
+            <li>Double-click a point to switch corner / curve, or a line to add a point.</li>
+            <li>Delete removes the selected point. Esc or Enter finishes.</li>
+          </ul>
+        </Section>
+      )}
+    </>
+  );
+}
+
+function ConnectionInfo({ arrow }: { arrow: ArrowItem }) {
+  const items = useEditor((s) => s.board.items);
+  const name = (id?: string) => {
+    const it = id ? items[id] : undefined;
+    if (!it) return null;
+    return it.title || (it.type === 'text' ? it.text.slice(0, 24) : it.type === 'link' ? it.linkTitle || domainOf(it.url) : itemLabel(it));
+  };
+  const from = name(arrow.start.itemId);
+  const to = name(arrow.end.itemId);
+  if (!from && !to) return <p className="muted small">Not connected to any item.</p>;
+  return (
+    <p className="connection">
+      <span>{from ?? 'free end'}</span>
+      <ArrowRight size={12} />
+      <span>{to ?? 'free end'}</span>
+    </p>
+  );
 }
 
 /** The fields agents search: title, description, tags and sources. */

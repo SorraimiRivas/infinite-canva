@@ -1,5 +1,7 @@
 import { Application, Container, Graphics } from 'pixi.js';
-import type { Board, Camera, Id, Item, Vec2 } from '../model/types';
+import type { Board, Camera, Id, Item, PathItem, Vec2 } from '../model/types';
+import { add, pathNodesWorld, pathPolyline } from '../model/curves';
+import { arrowMidHandle } from './tools';
 import { aabb, corners, unionRects, type Rect } from '../model/geometry';
 import { createView, type ItemView } from './views';
 import { arrowEnds } from '../model/factory';
@@ -14,6 +16,12 @@ export interface OverlayState {
   marquee: Rect | null; // world
   editingId: Id | null;
   showHandles: boolean;
+  /** Item an arrow end will attach to on release. */
+  bindTargetId?: Id | null;
+  /** Pen tool rubber band from the last point to the cursor. */
+  pen?: { pathId: Id; cursor: Vec2 } | null;
+  /** Point editing of a pen path. */
+  pathEdit?: { item: PathItem; nodeId: Id | null } | null;
 }
 
 /** Owns the Pixi application and keeps it in sync with the board. */
@@ -148,13 +156,25 @@ export class Renderer {
       if (hv) outline(hv.item, 1.5, 0.6);
     }
 
-    if (s.selection.length === 1) {
+    if (s.bindTargetId) {
+      const t = this.views.get(s.bindTargetId)?.item;
+      if (t) {
+        const c = corners(t).map(toS);
+        g.poly(c.flatMap((p) => [p.x, p.y]), true).stroke({ width: 3, color: ACCENT, alpha: 0.9 });
+      }
+    }
+
+    if (s.pathEdit) {
+      this.drawPathEdit(s.pathEdit.item, s.pathEdit.nodeId);
+    } else if (s.selection.length === 1) {
       const it = s.selection[0];
       outline(it, 1.5, 1);
       if (it.type === 'arrow') {
         if (s.showHandles && !it.locked) {
           const { a, b } = arrowEnds(it);
           for (const p of [toS(a), toS(b)]) g.circle(p.x, p.y, HANDLE / 2 + 1).fill(0xffffff).stroke({ width: 1.5, color: ACCENT });
+          const m = toS(arrowMidHandle(it));
+          g.circle(m.x, m.y, HANDLE / 2 - 0.5).fill(ACCENT).stroke({ width: 1.5, color: 0xffffff });
         }
       } else if (s.showHandles && !it.locked && s.editingId !== it.id) {
         for (const h of handlePositions(it)) {
@@ -182,6 +202,21 @@ export class Renderer {
       }
     }
 
+    if (s.pen) {
+      const path = this.views.get(s.pen.pathId)?.item;
+      if (path && path.type === 'path' && path.nodes.length) {
+        const nodes = pathNodesWorld(path);
+        const last = toS(nodes[nodes.length - 1].point);
+        const cur = toS(s.pen.cursor);
+        g.moveTo(last.x, last.y).lineTo(cur.x, cur.y).stroke({ width: 1, color: ACCENT, alpha: 0.8 });
+        nodes.forEach((n, i) => {
+          const q = toS(n.point);
+          if (i === 0 && nodes.length >= 2) g.circle(q.x, q.y, HANDLE / 2 + 2).stroke({ width: 1.5, color: ACCENT });
+          g.rect(q.x - 3, q.y - 3, 6, 6).fill(0xffffff).stroke({ width: 1.5, color: ACCENT });
+        });
+      }
+    }
+
     if (s.marquee) {
       const a = toS(s.marquee);
       const z = this.camera.zoom;
@@ -189,6 +224,40 @@ export class Renderer {
         .fill({ color: ACCENT, alpha: 0.08 })
         .stroke({ width: 1, color: ACCENT });
     }
+  }
+  private drawPathEdit(path: PathItem, nodeId: Id | null) {
+    const g = this.overlay;
+    const toS = (p: Vec2) => this.worldToScreen(p);
+    const nodes = pathNodesWorld(path);
+    const line = pathPolyline({ nodes, closed: path.closed }).map(toS);
+    if (line.length > 1) {
+      g.moveTo(line[0].x, line[0].y);
+      for (const q of line.slice(1)) g.lineTo(q.x, q.y);
+      g.stroke({ width: 1.5, color: ACCENT });
+    }
+    const sel = nodes.findIndex((n) => n.id === nodeId);
+    const showHandles = new Set<number>([sel, sel - 1, sel + 1].filter((i) => i >= 0 && i < nodes.length));
+    if (path.closed && sel >= 0) {
+      showHandles.add((sel - 1 + nodes.length) % nodes.length);
+      showHandles.add((sel + 1) % nodes.length);
+    }
+    for (const i of showHandles) {
+      const n = nodes[i];
+      const p = toS(n.point);
+      for (const h of [n.handleIn, n.handleOut]) {
+        if (Math.abs(h.x) < 1e-6 && Math.abs(h.y) < 1e-6) continue;
+        const q = toS(add(n.point, h));
+        g.moveTo(p.x, p.y).lineTo(q.x, q.y).stroke({ width: 1, color: ACCENT, alpha: 0.8 });
+        g.circle(q.x, q.y, 4).fill(i === sel ? ACCENT : 0xffffff).stroke({ width: 1.5, color: ACCENT });
+      }
+    }
+    nodes.forEach((n, i) => {
+      const p = toS(n.point);
+      const r = i === sel ? 5 : 4;
+      if (n.kind === 'corner') g.rect(p.x - r, p.y - r, r * 2, r * 2);
+      else g.circle(p.x, p.y, r);
+      g.fill(i === sel ? ACCENT : 0xffffff).stroke({ width: 1.5, color: ACCENT });
+    });
   }
 }
 

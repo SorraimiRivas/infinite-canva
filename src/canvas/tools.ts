@@ -1,0 +1,584 @@
+/**
+ * Step 2 tools: arrows that snap item to item, freehand strokes, pen paths
+ * and point editing. Each pointer gesture is a small object with move/up.
+ */
+import type { ArrowEnd, ArrowItem, Id, Item, PathItem, PathNode, StrokeItem, Vec2 } from '../model/types';
+import { hitItem } from '../model/geometry';
+import { newId } from '../model/factory';
+import {
+  add,
+  arrowControl,
+  arrowFromEnds,
+  arrowPolyline,
+  autoHandles,
+  canBind,
+  cubicAt,
+  distToPolyline,
+  isZero,
+  len,
+  lerp,
+  mul,
+  pathFromWorld,
+  pathNodesWorld,
+  pathPolyline,
+  pathSegments,
+  quadAt,
+  resolveArrowEnds,
+  splitCubic,
+  sub,
+} from '../model/curves';
+import { actions, checkpoint, editor } from '../store/store';
+import { toolPrefs } from '../store/toolPrefs';
+
+export interface ToolGesture {
+  move(p: Vec2, e: PointerEvent): void;
+  up(p: Vec2, e: PointerEvent): void;
+}
+
+const st = () => editor.getState();
+const zoom = () => st().camera.zoom;
+const ZERO: Vec2 = { x: 0, y: 0 };
+
+// ---------------------------------------------------------------- hit testing
+
+/** World point -> item-local point (frame top-left origin, rotation removed). */
+export function toItemLocal(it: Item, p: Vec2): Vec2 {
+  const c = { x: it.x + it.w / 2, y: it.y + it.h / 2 };
+  const cos = Math.cos(-it.rotation);
+  const sin = Math.sin(-it.rotation);
+  const d = sub(p, c);
+  return { x: d.x * cos - d.y * sin + it.w / 2, y: d.x * sin + d.y * cos + it.h / 2 };
+}
+
+function pointInPolygon(p: Vec2, poly: Vec2[]) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[i];
+    const b = poly[j];
+    if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) inside = !inside;
+  }
+  return inside;
+}
+
+/** Precise hit test for every item type. `tol` is in world units. */
+export function hitTestItem(it: Item, p: Vec2, tol: number): boolean {
+  switch (it.type) {
+    case 'arrow': {
+      const pts = arrowPolyline(
+        { x: it.x + it.start.point.x, y: it.y + it.start.point.y },
+        { x: it.x + it.end.point.x, y: it.y + it.end.point.y },
+        it.bend,
+      );
+      return distToPolyline(p, pts) <= it.strokeWidth / 2 + tol;
+    }
+    case 'stroke': {
+      if (!hitItem(it, p, tol + it.strokeWidth)) return false;
+      const l = toItemLocal(it, p);
+      const pts = it.points.map(([x, y]) => ({ x, y }));
+      return pts.length === 1 ? len(sub(l, pts[0])) <= it.strokeWidth / 2 + tol : distToPolyline(l, pts) <= it.strokeWidth / 2 + tol;
+    }
+    case 'path': {
+      if (!hitItem(it, p, tol + it.strokeWidth)) return false;
+      const l = toItemLocal(it, p);
+      const pts = pathPolyline(it);
+      if (it.closed && it.fill !== 'transparent' && pointInPolygon(l, pts)) return true;
+      return distToPolyline(l, pts) <= it.strokeWidth / 2 + tol;
+    }
+    default:
+      return hitItem(it, p, tol);
+  }
+}
+
+/** Top-most item an arrow end can attach to under `p`. */
+export function bindTargetAt(p: Vec2, exclude: Set<Id>): Item | null {
+  const { board } = st();
+  const tol = 4 / zoom();
+  for (let i = board.order.length - 1; i >= 0; i--) {
+    const it = board.items[board.order[i]];
+    if (!it || exclude.has(it.id) || !canBind(it)) continue;
+    if (hitItem(it, p, tol)) return it;
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------- scaling
+
+/** Scale stroke / path geometry along with a frame resize. */
+export function scaleGeometry(orig: Item, next: Partial<Item>): Partial<Item> {
+  if (orig.type !== 'stroke' && orig.type !== 'path') return next;
+  const kx = (next.w ?? orig.w) / (orig.w || 1);
+  const ky = (next.h ?? orig.h) / (orig.h || 1);
+  if (orig.type === 'stroke')
+    return { ...next, points: orig.points.map(([x, y, pr]) => [x * kx, y * ky, pr] as [number, number, number]) } as Partial<StrokeItem>;
+  const sc = (v: Vec2) => ({ x: v.x * kx, y: v.y * ky });
+  return { ...next, nodes: orig.nodes.map((n) => ({ ...n, point: sc(n.point), handleIn: sc(n.handleIn), handleOut: sc(n.handleOut) })) } as Partial<PathItem>;
+}
+
+// ---------------------------------------------------------------- arrows
+
+/** Set one end of an arrow (bound to `target` or free at `p`) and rebuild it. */
+function setArrowEnd(arrow: ArrowItem, which: 'start' | 'end', target: Item | null, p: Vec2): ArrowItem {
+  const end: ArrowEnd = target ? { itemId: target.id, anchor: { x: 0.5, y: 0.5 }, point: ZERO } : { point: ZERO };
+  // Free ends keep their world position in `point` (relative to the current frame).
+  if (!target) end.point = { x: p.x - arrow.x, y: p.y - arrow.y };
+  const next = { ...arrow, [which]: end } as ArrowItem;
+  const { a, b } = resolveArrowEnds(next, st().board.items);
+  return arrowFromEnds(next, a, b);
+}
+
+function snapAngle(from: Vec2, p: Vec2): Vec2 {
+  const step = Math.PI / 12;
+  const ang = Math.round(Math.atan2(p.y - from.y, p.x - from.x) / step) * step;
+  const L = len(sub(p, from));
+  return { x: from.x + Math.cos(ang) * L, y: from.y + Math.sin(ang) * L };
+}
+
+export interface OverlayHints {
+  bindTargetId: Id | null;
+}
+export const hints: OverlayHints = { bindTargetId: null };
+
+/** Arrow tool: press on an item (or empty space) and drag to another item. */
+export function startArrow(p: Vec2): ToolGesture {
+  const prefs = toolPrefs.getState();
+  const startTarget = bindTargetAt(p, new Set());
+  const now = Date.now();
+  let arrow: ArrowItem = {
+    id: newId(),
+    type: 'arrow',
+    x: p.x,
+    y: p.y,
+    w: 1,
+    h: 1,
+    rotation: 0,
+    opacity: 1,
+    locked: false,
+    title: '',
+    description: '',
+    sources: [],
+    tags: [],
+    territoryIds: [],
+    createdAt: now,
+    updatedAt: now,
+    start: startTarget ? { itemId: startTarget.id, anchor: { x: 0.5, y: 0.5 }, point: ZERO } : { point: ZERO },
+    end: { point: ZERO },
+    bend: 0,
+    strokeWidth: prefs.arrowWidth,
+    color: prefs.arrowColor,
+    dash: prefs.arrowDash,
+    startHead: prefs.arrowHeads === 'both' ? 'arrow' : 'none',
+    endHead: prefs.arrowHeads === 'line' ? 'none' : 'arrow',
+    label: '',
+  };
+  let added = false;
+  const startPoint = p;
+  return {
+    move(q, e) {
+      const exclude = new Set<Id>(startTarget ? [startTarget.id] : []);
+      const target = bindTargetAt(q, exclude);
+      hints.bindTargetId = target?.id ?? null;
+      if (!added) {
+        if (len(sub(q, startPoint)) * zoom() < 6) return;
+        added = true;
+        arrow = { ...arrow, x: startPoint.x, y: startPoint.y };
+        actions.addItems([arrow], { select: false });
+      }
+      const from = startTarget ? { x: startTarget.x + startTarget.w / 2, y: startTarget.y + startTarget.h / 2 } : startPoint;
+      const pt = e.shiftKey && !target ? snapAngle(from, q) : q;
+      let next = setArrowEnd(arrow, 'end', target, pt);
+      if (prefs.arrowCurved && !next.bend) {
+        const { a, b } = resolveArrowEnds(next, st().board.items);
+        next = arrowFromEnds({ ...next, bend: len(sub(b, a)) * 0.2 }, a, b);
+      }
+      arrow = next;
+      actions.updateItems([arrow.id], arrow, { history: false });
+    },
+    up() {
+      hints.bindTargetId = null;
+      if (!added) return;
+      actions.select([arrow.id]);
+      actions.setTool('select');
+    },
+  };
+}
+
+/** Drag an arrow's end: snaps to items under the pointer, or floats free. */
+export function startEndpointDrag(arrow: ArrowItem, which: 'start' | 'end'): ToolGesture {
+  let started = false;
+  const otherId = (which === 'start' ? arrow.end : arrow.start).itemId;
+  return {
+    move(p, e) {
+      if (!started) {
+        started = true;
+        checkpoint();
+      }
+      const cur = st().board.items[arrow.id] as ArrowItem;
+      if (!cur) return;
+      const target = bindTargetAt(p, new Set(otherId ? [otherId] : []));
+      hints.bindTargetId = target?.id ?? null;
+      const other = which === 'start' ? { x: cur.x + cur.end.point.x, y: cur.y + cur.end.point.y } : { x: cur.x + cur.start.point.x, y: cur.y + cur.start.point.y };
+      const pt = e.shiftKey && !target ? snapAngle(other, p) : p;
+      actions.updateItems([arrow.id], setArrowEnd(cur, which, target, pt), { history: false });
+    },
+    up() {
+      hints.bindTargetId = null;
+    },
+  };
+}
+
+/** World position of an arrow's middle handle (on the curve). */
+export function arrowMidHandle(arrow: ArrowItem): Vec2 {
+  const a = { x: arrow.x + arrow.start.point.x, y: arrow.y + arrow.start.point.y };
+  const b = { x: arrow.x + arrow.end.point.x, y: arrow.y + arrow.end.point.y };
+  return arrow.bend ? quadAt(a, arrowControl(a, b, arrow.bend), b, 0.5) : lerp(a, b, 0.5);
+}
+
+/** Drag the middle handle to bend the arrow into a curve. */
+export function startBendDrag(arrow: ArrowItem): ToolGesture {
+  let started = false;
+  return {
+    move(p, e) {
+      if (!started) {
+        started = true;
+        checkpoint();
+      }
+      const cur = st().board.items[arrow.id] as ArrowItem;
+      const a = { x: cur.x + cur.start.point.x, y: cur.y + cur.start.point.y };
+      const b = { x: cur.x + cur.end.point.x, y: cur.y + cur.end.point.y };
+      const d = sub(b, a);
+      const L = len(d) || 1;
+      const n = { x: -d.y / L, y: d.x / L };
+      let bend = (p.x - (a.x + b.x) / 2) * n.x + (p.y - (a.y + b.y) / 2) * n.y;
+      if (Math.abs(bend) * zoom() < 8 || e.shiftKey) bend = e.shiftKey ? Math.round(bend / 20) * 20 : 0;
+      const next = { ...cur, bend: Math.round(bend) };
+      const ends = resolveArrowEnds(next, st().board.items);
+      actions.updateItems([cur.id], arrowFromEnds(next, ends.a, ends.b), { history: false });
+    },
+    up() {},
+  };
+}
+
+// ---------------------------------------------------------------- freehand
+
+export function startStroke(p: Vec2, e: PointerEvent): ToolGesture {
+  const prefs = toolPrefs.getState();
+  const pressure = (ev: PointerEvent) => (ev.pointerType === 'pen' && ev.pressure > 0 ? ev.pressure : 0.5);
+  const world: [number, number, number][] = [[p.x, p.y, pressure(e)]];
+  const now = Date.now();
+  const pad = prefs.drawWidth;
+  const build = (): StrokeItem => {
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const [x, y] of world) {
+      minX = Math.min(minX, x);
+      minY = Math.min(minY, y);
+      maxX = Math.max(maxX, x);
+      maxY = Math.max(maxY, y);
+    }
+    const x = minX - pad;
+    const y = minY - pad;
+    return {
+      ...stroke,
+      x,
+      y,
+      w: maxX - minX + pad * 2,
+      h: maxY - minY + pad * 2,
+      points: world.map(([px, py, pr]) => [px - x, py - y, pr]),
+    };
+  };
+  let stroke: StrokeItem = {
+    id: newId(),
+    type: 'stroke',
+    x: p.x,
+    y: p.y,
+    w: 1,
+    h: 1,
+    rotation: 0,
+    opacity: 1,
+    locked: false,
+    title: '',
+    description: '',
+    sources: [],
+    tags: [],
+    territoryIds: [],
+    createdAt: now,
+    updatedAt: now,
+    points: [],
+    strokeWidth: prefs.drawWidth,
+    color: prefs.drawColor,
+    smoothing: prefs.drawSmoothing,
+  };
+  stroke = build();
+  actions.addItems([stroke], { select: false });
+  return {
+    move(q, ev) {
+      const last = world[world.length - 1];
+      if (Math.hypot(q.x - last[0], q.y - last[1]) * zoom() < 1.5) return;
+      world.push([q.x, q.y, pressure(ev)]);
+      actions.updateItems([stroke.id], build(), { history: false });
+    },
+    up() {},
+  };
+}
+
+// ---------------------------------------------------------------- pen tool
+
+/** The path being drawn with the pen tool, across clicks. */
+export const pen: { draftId: Id | null; cursor: Vec2 | null } = { draftId: null, cursor: null };
+
+function draft(): PathItem | null {
+  const it = pen.draftId ? st().board.items[pen.draftId] : null;
+  return it && it.type === 'path' ? it : null;
+}
+
+function writePath(path: PathItem, worldNodes: PathNode[]) {
+  actions.updateItems([path.id], pathFromWorld(path, worldNodes), { history: false });
+}
+
+/** Pen click: add a corner point; drag while pressing to pull out curve handles. */
+export function penDown(p: Vec2): ToolGesture {
+  const prefs = toolPrefs.getState();
+  let path = draft();
+  const node: PathNode = { id: newId(), point: p, handleIn: ZERO, handleOut: ZERO, kind: 'corner' };
+  if (path) {
+    const nodes = pathNodesWorld(path);
+    const first = nodes[0];
+    if (nodes.length >= 2 && len(sub(first.point, p)) * zoom() <= 10) {
+      // Close the shape on the first point.
+      checkpoint();
+      actions.updateItems([path.id], { closed: true }, { history: false });
+      finishPen();
+      return { move() {}, up() {} };
+    }
+    writePath(path, [...nodes, node]);
+  } else {
+    const now = Date.now();
+    path = {
+      id: newId(),
+      type: 'path',
+      x: p.x,
+      y: p.y,
+      w: 1,
+      h: 1,
+      rotation: 0,
+      opacity: 1,
+      locked: false,
+      title: '',
+      description: '',
+      sources: [],
+      tags: [],
+      territoryIds: [],
+      createdAt: now,
+      updatedAt: now,
+      nodes: [],
+      closed: false,
+      strokeWidth: prefs.penWidth,
+      color: prefs.penColor,
+      fill: prefs.penFill,
+      cornerRadius: 0,
+    };
+    actions.addItems([pathFromWorld(path, [node])], { select: false });
+    pen.draftId = path.id;
+  }
+  const id = path.id;
+  return {
+    move(q, e) {
+      const cur = st().board.items[id] as PathItem | undefined;
+      if (!cur) return;
+      const nodes = pathNodesWorld(cur);
+      const last = nodes[nodes.length - 1];
+      let out = sub(q, last.point);
+      if (len(out) * zoom() < 3) out = ZERO;
+      // Alt breaks the handle so the next segment can turn a corner.
+      nodes[nodes.length - 1] = {
+        ...last,
+        handleOut: out,
+        handleIn: e.altKey ? last.handleIn : mul(out, -1),
+        kind: isZero(out) ? 'corner' : e.altKey ? 'corner' : 'symmetric',
+      };
+      writePath(cur, nodes);
+    },
+    up() {},
+  };
+}
+
+/** End the current pen path. Paths with fewer than 2 points are removed. */
+export function finishPen() {
+  const path = draft();
+  pen.draftId = null;
+  pen.cursor = null;
+  if (!path) return;
+  if (path.nodes.length < 2) {
+    actions.deleteItems([path.id]);
+    return;
+  }
+  actions.select([path.id]);
+  actions.setTool('select');
+}
+
+// ---------------------------------------------------------------- point editing
+
+export type PathPart =
+  | { kind: 'node'; index: number }
+  | { kind: 'handle'; index: number; which: 'in' | 'out' }
+  | { kind: 'segment'; index: number; t: number };
+
+/** What part of a path (being edited) is under the screen point. */
+export function hitPathPart(path: PathItem, p: Vec2, selectedNodeId: Id | null): PathPart | null {
+  const z = zoom();
+  const tol = 8 / z;
+  const nodes = pathNodesWorld(path);
+  const sel = nodes.findIndex((n) => n.id === selectedNodeId);
+  // Handles of the selected node first.
+  if (sel >= 0) {
+    const n = nodes[sel];
+    for (const which of ['out', 'in'] as const) {
+      const h = which === 'in' ? n.handleIn : n.handleOut;
+      if (!isZero(h) && len(sub(add(n.point, h), p)) <= tol) return { kind: 'handle', index: sel, which };
+    }
+  }
+  for (let i = nodes.length - 1; i >= 0; i--) if (len(sub(nodes[i].point, p)) <= tol) return { kind: 'node', index: i };
+  const segs = pathSegments({ nodes, closed: path.closed });
+  for (let i = 0; i < segs.length; i++) {
+    for (let k = 0; k <= 30; k++) {
+      const t = k / 30;
+      if (len(sub(cubicAt(segs[i], t), p)) <= tol) return { kind: 'segment', index: i, t };
+    }
+  }
+  return null;
+}
+
+/** Enter point editing for a path (bakes rotation into the points first). */
+export function editPath(path: PathItem) {
+  if (path.rotation) {
+    checkpoint();
+    actions.updateItems([path.id], pathFromWorld(path, pathNodesWorld(path)), { history: false });
+  }
+  actions.select([path.id]);
+  actions.setEditing(path.id);
+}
+
+/** Drag a node (moves its handles with it) or one of its handles. */
+export function startPartDrag(path: PathItem, part: PathPart, e: PointerEvent): ToolGesture | null {
+  if (part.kind === 'segment') return null;
+  const nodeId = path.nodes[part.index].id;
+  actions.selectNode(nodeId);
+  let started = false;
+  const alt = e.altKey;
+  return {
+    move(p, ev) {
+      const cur = st().board.items[path.id] as PathItem;
+      if (!cur) return;
+      if (!started) {
+        started = true;
+        checkpoint();
+      }
+      const nodes = pathNodesWorld(cur);
+      const i = nodes.findIndex((n) => n.id === nodeId);
+      const n = nodes[i];
+      if (part.kind === 'node') {
+        nodes[i] = { ...n, point: p };
+      } else {
+        const h = sub(p, n.point);
+        const breakIt = alt || ev.altKey || n.kind === 'corner';
+        const other = part.which === 'in' ? n.handleOut : n.handleIn;
+        let mirrored = other;
+        if (!breakIt) {
+          const L = n.kind === 'symmetric' ? len(h) : len(other);
+          const u = len(h) ? mul(h, -1 / len(h)) : ZERO;
+          mirrored = mul(u, L);
+        }
+        nodes[i] = {
+          ...n,
+          kind: alt || ev.altKey ? 'corner' : n.kind,
+          handleIn: part.which === 'in' ? h : mirrored,
+          handleOut: part.which === 'out' ? h : mirrored,
+        };
+      }
+      writePath(cur, nodes);
+    },
+    up() {},
+  };
+}
+
+/** Double-click on a node toggles corner / smooth; on a segment adds a point. */
+export function pathDoubleClick(path: PathItem, part: PathPart) {
+  const nodes = pathNodesWorld(path);
+  checkpoint();
+  if (part.kind === 'node' || part.kind === 'handle') {
+    const i = part.index;
+    const n = nodes[i];
+    const prev = path.closed || i > 0 ? nodes[(i - 1 + nodes.length) % nodes.length].point : null;
+    const next = path.closed || i < nodes.length - 1 ? nodes[(i + 1) % nodes.length].point : null;
+    nodes[i] =
+      n.kind === 'corner' ? { ...n, kind: 'smooth', ...autoHandles(prev, n.point, next) } : { ...n, kind: 'corner', handleIn: ZERO, handleOut: ZERO };
+    actions.selectNode(n.id);
+  } else {
+    const segs = pathSegments({ nodes, closed: path.closed });
+    const sp = splitCubic(segs[part.index], part.t);
+    const a = part.index;
+    const b = (part.index + 1) % nodes.length;
+    const straight = isZero(nodes[a].handleOut) && isZero(nodes[b].handleIn);
+    const mid: PathNode = {
+      id: newId(),
+      point: sp.m,
+      handleIn: straight ? ZERO : sp.mIn,
+      handleOut: straight ? ZERO : sp.mOut,
+      kind: straight ? 'corner' : 'smooth',
+    };
+    if (!straight) {
+      nodes[a] = { ...nodes[a], handleOut: sp.aOut };
+      nodes[b] = { ...nodes[b], handleIn: sp.bIn };
+    }
+    nodes.splice(part.index + 1, 0, mid);
+    actions.selectNode(mid.id);
+  }
+  writePath(path, nodes);
+}
+
+/** Change the selected point's kind from the inspector. */
+export function setNodeKind(path: PathItem, nodeId: Id, kind: PathNode['kind']) {
+  const nodes = pathNodesWorld(path);
+  const i = nodes.findIndex((n) => n.id === nodeId);
+  if (i < 0) return;
+  const n = nodes[i];
+  const prev = path.closed || i > 0 ? nodes[(i - 1 + nodes.length) % nodes.length].point : null;
+  const next = path.closed || i < nodes.length - 1 ? nodes[(i + 1) % nodes.length].point : null;
+  if (kind === 'corner') nodes[i] = { ...n, kind, handleIn: ZERO, handleOut: ZERO };
+  else {
+    const base = isZero(n.handleIn) && isZero(n.handleOut) ? autoHandles(prev, n.point, next) : { handleIn: n.handleIn, handleOut: n.handleOut };
+    let { handleIn, handleOut } = base;
+    if (kind === 'symmetric') {
+      const L = (len(handleIn) + len(handleOut)) / 2;
+      const u = len(handleOut) ? mul(handleOut, 1 / len(handleOut)) : len(handleIn) ? mul(handleIn, -1 / len(handleIn)) : { x: 1, y: 0 };
+      handleOut = mul(u, L);
+      handleIn = mul(u, -L);
+    } else if (kind === 'smooth') {
+      const u = len(handleOut) ? mul(handleOut, 1 / len(handleOut)) : { x: 1, y: 0 };
+      handleIn = mul(u, -len(handleIn));
+    }
+    nodes[i] = { ...n, kind, handleIn, handleOut };
+  }
+  checkpoint();
+  writePath(path, nodes);
+}
+
+export function deleteNode(path: PathItem, nodeId: Id) {
+  const min = path.closed ? 3 : 2;
+  if (path.nodes.length <= min) return;
+  checkpoint();
+  writePath(
+    path,
+    pathNodesWorld(path).filter((n) => n.id !== nodeId),
+  );
+  actions.selectNode(null);
+}
+
+/** Replace a path's points (in item-local coordinates) and re-fit its frame. */
+export function setPathNodes(path: PathItem, localNodes: PathNode[], coalesce?: string) {
+  const origin = { x: path.x, y: path.y };
+  const world = localNodes.map((n) => ({ ...n, point: add(n.point, origin) }));
+  actions.updateItems([path.id], pathFromWorld(path, world), { coalesce });
+}

@@ -52,11 +52,16 @@ Item types:
 | `text` | `text`, `fontSize`, `color`, `fill`, `align`, `padding`, `radius` | yes |
 | `link` | `url`, `linkTitle`, `fill`, `color`, `radius` | yes |
 | `shape` | `shape: rect \| ellipse`, `fill`, `stroke`, `strokeWidth`, `radius` | yes |
-| `arrow` | `start`/`end` (`{ itemId?, anchor?, point }`), `bend`, `strokeWidth`, `color`, `dash`, `startHead`/`endHead` (`none \| arrow \| dot`), `label`. A line is an arrow with no heads. | free ends yes; binding to items in step 2 |
-| `stroke` | `points: [x, y, pressure][]`, `strokeWidth`, `color`, `smoothing` | step 2 |
-| `path` | `nodes: [{ point, handleIn, handleOut, kind: corner \| smooth \| symmetric }]`, `closed`, `strokeWidth`, `color`, `fill`, `cornerRadius` | step 2 |
+| `arrow` | `start`/`end` (`{ itemId?, anchor?, point }`), `bend`, `strokeWidth`, `color`, `dash`, `startHead`/`endHead` (`none \| arrow \| dot`), `label`. A line is an arrow with no heads. | yes |
+| `stroke` | `points: [x, y, pressure][]`, `strokeWidth`, `color`, `smoothing` | yes |
+| `path` | `nodes: [{ point, handleIn, handleOut, kind: corner \| smooth \| symmetric }]`, `closed`, `strokeWidth`, `color`, `fill`, `cornerRadius` | yes |
 
 Points of `arrow`, `stroke` and `path` are relative to the item's `x, y`.
+`bend` curves an arrow: the curve's midpoint sits `bend` units off the
+straight line (positive = to the left going from start to end). An arrow's
+`start.point` / `end.point` are always kept up to date with where the end
+actually is, so a reader that ignores bindings still draws it correctly.
+
 An arrow end bound to an item stores that item's id and an anchor in 0..1
 frame coordinates, so the arrow follows the item when it moves. Arrows are how
 the story flow is read: `start.itemId` comes before `end.itemId`.
