@@ -13,12 +13,44 @@ import { OpError, readOps, regionOf, writeOps, type ReadOp, type WriteOp } from 
 import { APP_NAME, BRIDGE_PORT, type AppToServer, type ImagePayload, type ServerToApp } from './protocol';
 
 export type BridgeStatus = 'off' | 'connecting' | 'connected';
-export const bridgeState = createStore<{ status: BridgeStatus; lastCall: number }>(() => ({ status: 'off', lastCall: 0 }));
-export const useBridge = <T>(sel: (s: { status: BridgeStatus; lastCall: number }) => T) => useStore(bridgeState, sel);
+interface BridgeState {
+  status: BridgeStatus;
+  lastCall: number;
+  /** Whether the app looks for a local MCP server. */
+  enabled: boolean;
+}
+
+const PREF = 'ics.agentBridge';
+/** On localhost the bridge is on by default; on a hosted copy you turn it on (the browser asks to reach your computer). */
+const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+const initiallyEnabled = localStorage.getItem(PREF) ? localStorage.getItem(PREF) === 'on' : isLocal;
+
+export const bridgeState = createStore<BridgeState>(() => ({ status: 'off', lastCall: 0, enabled: initiallyEnabled }));
+export const useBridge = <T>(sel: (s: BridgeState) => T) => useStore(bridgeState, sel);
+
+let stopCurrent: (() => void) | null = null;
+
+/** Turn agent access on or off and remember the choice in this browser. */
+export function setAgentBridge(on: boolean) {
+  localStorage.setItem(PREF, on ? 'on' : 'off');
+  bridgeState.setState({ enabled: on });
+  stopCurrent?.();
+  stopCurrent = null;
+  if (on) stopCurrent = connectBridge();
+}
+
+/** Start the bridge if it is enabled. Returns a stop function. */
+export function startAgentBridge() {
+  if (bridgeState.getState().enabled) stopCurrent = connectBridge();
+  return () => {
+    stopCurrent?.();
+    stopCurrent = null;
+  };
+}
 
 const port = Number(import.meta.env.VITE_ICS_BRIDGE_PORT) || BRIDGE_PORT;
 
-export function startAgentBridge() {
+function connectBridge() {
   let ws: WebSocket | null = null;
   let timer: number | undefined;
   let delay = 2000;

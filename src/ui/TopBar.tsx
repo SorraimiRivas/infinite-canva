@@ -3,7 +3,7 @@ import { actions, editor, useEditor } from '../store/store';
 import { downloadBoardFile, importBoardFile } from '../persist/boardFile';
 import { canvasApi } from '../canvas/CanvasView';
 import { ArrowClockwise, ArrowCounterClockwise, DownloadSimple, MapTrifold, Robot, UploadSimple } from '@phosphor-icons/react';
-import { useBridge } from '../agent/host';
+import { setAgentBridge, useBridge } from '../agent/host';
 
 export function TopBar({ saveStatus }: { saveStatus: 'saving' | 'saved' | 'error' | 'idle' }) {
   const name = useEditor((s) => s.board.name);
@@ -79,6 +79,7 @@ export function TopBar({ saveStatus }: { saveStatus: 'saving' | 'saved' | 'error
 /** Shows when an agent's MCP server is connected to this board. */
 function AgentStatus() {
   const status = useBridge((s) => s.status);
+  const enabled = useBridge((s) => s.enabled);
   const lastCall = useBridge((s) => s.lastCall);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -87,7 +88,26 @@ function AgentStatus() {
     const t = setTimeout(() => setBusy(false), 1500);
     return () => clearTimeout(t);
   }, [lastCall]);
-  if (status !== 'connected') return null;
+  if (!enabled)
+    return (
+      <button
+        type="button"
+        className="btn ghost agent-toggle"
+        title="Let an AI agent on this computer read and edit the board through the local MCP server (see docs/agents.md). Your browser may ask to allow access to local devices."
+        onClick={() => setAgentBridge(true)}
+      >
+        <Robot size={15} />
+        Connect agent
+      </button>
+    );
+  if (status !== 'connected' && localStorage.getItem('ics.agentBridge') !== 'on') return null;
+  if (status !== 'connected')
+    return (
+      <button type="button" className="btn ghost agent-toggle" title="Looking for a local MCP server. Click to stop." onClick={() => setAgentBridge(false)}>
+        <Robot size={15} />
+        Waiting for agent…
+      </button>
+    );
   return (
     <span className={`agent-status ${busy ? 'busy' : ''}`} title="An agent can read and edit this board through MCP. Undo reverts its changes.">
       <Robot size={15} weight="duotone" />

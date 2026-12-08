@@ -1204,3 +1204,14 @@ input.legend-name {
     opacity: 0.3;
   }
 }
+.btn.ghost.agent-toggle {
+  margin-right: 8px;
+  border-color: transparent;
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+}
+.btn.ghost.agent-toggle:hover {
+  background: #f4f2ee;
+  color: var(--text);
+}
