@@ -55,8 +55,9 @@ textarea {
   flex: none;
 }
 .logo {
+  display: grid;
+  place-items: center;
   color: var(--accent);
-  font-size: 18px;
 }
 .board-name {
   border: 1px solid transparent;
@@ -106,29 +107,46 @@ textarea {
   display: block;
 }
 
-/* Toolbar */
-.toolbar {
+/* Bottom dock (tools) */
+.dock,
+.zoom-cluster {
   position: absolute;
-  left: 12px;
-  top: 50%;
-  transform: translateY(-50%);
+  bottom: 16px;
   display: flex;
-  flex-direction: column;
+  align-items: center;
   gap: 2px;
   padding: 6px;
   background: var(--panel);
   border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 8px 24px rgb(20 18 14 / 0.08), 0 1px 2px rgb(20 18 14 / 0.06);
+  z-index: 3;
+}
+.dock {
+  left: 50%;
+  transform: translateX(-50%);
+}
+.zoom-cluster {
+  right: 16px;
+  padding: 4px;
   border-radius: 12px;
-  box-shadow: 0 4px 16px rgb(0 0 0 / 0.06);
 }
 .tool {
-  width: 36px;
-  height: 36px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 10px;
   background: transparent;
+  color: #3b3833;
   cursor: pointer;
-  font-size: 15px;
+  transition: background 0.12s, color 0.12s;
+}
+.tool.sm {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
 }
 .tool:hover {
   background: #f1efea;
@@ -138,13 +156,21 @@ textarea {
   color: #fff;
 }
 .tool.zoom-label {
-  font-size: 10px;
+  width: 48px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 .sep {
-  height: 1px;
+  width: 1px;
+  height: 24px;
   background: var(--line);
-  margin: 4px 2px;
+  margin: 0 6px;
+}
+.vsep {
+  width: 1px;
+  height: 18px;
+  background: var(--line);
+  margin: 0 2px;
 }
 
 /* In-place text editor */
@@ -166,7 +192,7 @@ textarea {
   width: 300px;
   flex: none;
   background: var(--panel);
-  border-left: 1px solid var(--line);
+  border-right: 1px solid var(--line);
   overflow-y: auto;
 }
 .inspector header {
@@ -181,8 +207,14 @@ textarea {
   z-index: 1;
 }
 .type-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   font-weight: 600;
   font-size: 14px;
+}
+.type-badge svg {
+  color: var(--accent);
 }
 .section {
   padding: 12px 14px;
@@ -305,6 +337,8 @@ textarea {
   overflow: hidden;
 }
 .segmented button {
+  display: grid;
+  place-items: center;
   border: 0;
   background: #faf9f7;
   padding: 4px 8px;
@@ -346,7 +380,58 @@ button.chip {
 .source-meta a {
   color: var(--accent);
 }
+.inline-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.icon-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.icon-row .spacer {
+  flex: 1;
+}
+.icon-btn {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: #3b3833;
+  cursor: pointer;
+}
+.icon-btn:hover {
+  background: #f6f4f0;
+}
+.icon-btn.on {
+  background: var(--text);
+  border-color: var(--text);
+  color: #fff;
+}
+.icon-btn.danger {
+  color: var(--danger);
+}
+.icon-btn.danger:hover {
+  background: #fbeeec;
+  border-color: #f0c9c2;
+}
+.modal-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--accent);
+}
+.modal-title h2 {
+  color: var(--text);
+}
 .link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
   border: 0;
   background: none;
   color: var(--danger);
@@ -365,6 +450,10 @@ button.chip {
   cursor: pointer;
   text-decoration: none;
   white-space: nowrap;
+  gap: 6px;
+}
+.btn.icon {
+  padding: 5px 7px;
 }
 .btn:hover:not(:disabled) {
   background: #f6f4f0;

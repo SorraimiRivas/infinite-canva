@@ -21,9 +21,9 @@ npm run build    # type check + production build in dist/
 - Infinite canvas: scroll to pan, Ctrl/⌘ + scroll or pinch to zoom, hold
   Space (or the Pan tool, or middle/right mouse) to drag the view.
 - Drop or paste images, GIFs (animated) and videos (muted loop), or use the
-  ⊕ button.
+  media button in the bottom dock.
 - Text notes: double-click empty space, or the T tool. Edit in place.
-- Link cards: paste a URL, drop a link, or use the 🔗 button.
+- Link cards: paste a URL, drop a link, or use the link button in the bottom dock.
 - Select (click, Shift-click, drag a box), move, resize from any handle,
   rotate from the top handle (Shift snaps to 15°). Media keeps its aspect
   ratio unless you hold Shift.

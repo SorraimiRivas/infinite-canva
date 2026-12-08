@@ -1,9 +1,55 @@
 import type { Item, Source } from '../model/types';
-import { createSource, domainOf, guessSourceKind, normalizeUrl } from '../model/factory';
+import { createSource, domainOf, guessSourceKind, newId, normalizeUrl } from '../model/factory';
 import { measureTextHeight } from '../canvas/textStyle';
-import { actions, useEditor } from '../store/store';
+import { actions, editor, useEditor } from '../store/store';
 import { canvasApi } from '../canvas/CanvasView';
+import {
+  ArrowSquareOut,
+  ArrowUpRight,
+  FilmStrip,
+  Gif,
+  ImageSquare,
+  LinkSimple,
+  PenNib,
+  Scribble,
+  Stack,
+  TextT,
+  type Icon,
+  ArrowsOut,
+  Copy,
+  Lock,
+  LockOpen,
+  MapTrifold,
+  Plus,
+  SelectionBackground,
+  SelectionForeground,
+  TextAlignCenter,
+  TextAlignLeft,
+  TextAlignRight,
+  Trash,
+  X,
+} from '@phosphor-icons/react';
 import { ColorField, NumberField, Row, Section, Segmented, Toggle } from './fields';
+
+const TYPE_ICON: Record<Item['type'], Icon> = {
+  image: ImageSquare,
+  gif: Gif,
+  video: FilmStrip,
+  text: TextT,
+  link: LinkSimple,
+  arrow: ArrowUpRight,
+  stroke: Scribble,
+  path: PenNib,
+};
+
+function Badge({ icon: I, children }: { icon: Icon; children: React.ReactNode }) {
+  return (
+    <span className="type-badge">
+      <I size={18} weight="duotone" />
+      {children}
+    </span>
+  );
+}
 
 const TYPE_LABEL: Record<Item['type'], string> = {
   image: 'Image',
@@ -37,7 +83,7 @@ function ItemPanel({ item }: { item: Item }) {
   return (
     <aside className="inspector">
       <header>
-        <span className="type-badge">{TYPE_LABEL[item.type]}</span>
+        <Badge icon={TYPE_ICON[item.type]}>{TYPE_LABEL[item.type]}</Badge>
         <span className="muted mono small">{item.id}</span>
       </header>
 
@@ -151,9 +197,9 @@ function TypeSection({ item }: { item: Item }) {
             <Segmented
               value={item.align}
               options={[
-                { value: 'left', label: 'Left' },
-                { value: 'center', label: 'Center' },
-                { value: 'right', label: 'Right' },
+                { value: 'left', label: 'Left', icon: <TextAlignLeft size={16} /> },
+                { value: 'center', label: 'Center', icon: <TextAlignCenter size={16} /> },
+                { value: 'right', label: 'Right', icon: <TextAlignRight size={16} /> },
               ]}
               onChange={(align) => set(item, 'align', { align })}
             />
@@ -208,7 +254,8 @@ function TypeSection({ item }: { item: Item }) {
             <NumberField value={item.radius} min={0} onChange={(radius) => set(item, 'radius', { radius })} />
           </Row>
           <a className="btn block" href={item.url} target="_blank" rel="noreferrer noopener">
-            Open link ↗
+            <ArrowSquareOut size={16} />
+            Open link
           </a>
         </Section>
       );
@@ -284,18 +331,18 @@ function StorySection({ item }: { item: Item }) {
             <span className="source-meta">
               <span className="chip">{s.kind}</span>
               {normalizeUrl(s.url) && (
-                <a href={normalizeUrl(s.url)!} target="_blank" rel="noreferrer noopener">
-                  open ↗
+                <a href={normalizeUrl(s.url)!} target="_blank" rel="noreferrer noopener" className="inline-icon">
+                  open <ArrowSquareOut size={12} />
                 </a>
               )}
-              <button type="button" className="link-btn" onClick={() => updateSources(item.sources.filter((_, j) => j !== i))}>
-                remove
+              <button type="button" className="link-btn" onClick={() => updateSources(item.sources.filter((_, j) => j !== i))} aria-label="Remove source">
+                <X size={12} /> remove
               </button>
             </span>
           </div>
         ))}
         <button type="button" className="btn" onClick={() => updateSources([...item.sources, createSource('')])}>
-          + Add source
+          <Plus size={14} /> Add source
         </button>
       </div>
     </Section>
@@ -305,22 +352,56 @@ function StorySection({ item }: { item: Item }) {
 function ArrangeSection({ ids, locked }: { ids: string[]; locked: boolean }) {
   return (
     <Section title="Arrange">
-      <div className="btn-row">
-        <button type="button" className="btn" onClick={() => actions.reorder(ids, 'front')} title="]">
-          To front
-        </button>
-        <button type="button" className="btn" onClick={() => actions.reorder(ids, 'back')} title="[">
-          To back
-        </button>
-        <button type="button" className="btn" onClick={() => actions.updateItems(ids, { locked: !locked })}>
-          {locked ? 'Unlock' : 'Lock'}
-        </button>
-        <button type="button" className="btn danger" onClick={() => actions.deleteItems(ids)}>
-          Delete
-        </button>
+      <div className="icon-row">
+        <IconBtn label="Bring to front ( ] )" onClick={() => actions.reorder(ids, 'front')}>
+          <SelectionForeground size={18} />
+        </IconBtn>
+        <IconBtn label="Send to back ( [ )" onClick={() => actions.reorder(ids, 'back')}>
+          <SelectionBackground size={18} />
+        </IconBtn>
+        <IconBtn label="Duplicate (⌘/Ctrl D)" onClick={() => duplicate(ids)}>
+          <Copy size={18} />
+        </IconBtn>
+        <IconBtn label={locked ? 'Unlock' : 'Lock'} on={locked} onClick={() => actions.updateItems(ids, { locked: !locked })}>
+          {locked ? <Lock size={18} weight="fill" /> : <LockOpen size={18} />}
+        </IconBtn>
+        <span className="spacer" />
+        <IconBtn label="Delete" danger onClick={() => actions.deleteItems(ids)}>
+          <Trash size={18} />
+        </IconBtn>
       </div>
     </Section>
   );
+}
+
+function IconBtn({
+  label,
+  onClick,
+  children,
+  danger,
+  on,
+}: {
+  label: string;
+  onClick: () => void;
+  children: React.ReactNode;
+  danger?: boolean;
+  on?: boolean;
+}) {
+  return (
+    <button type="button" className={`icon-btn ${danger ? 'danger' : ''} ${on ? 'on' : ''}`} title={label} aria-label={label} onClick={onClick}>
+      {children}
+    </button>
+  );
+}
+
+function duplicate(ids: string[]) {
+  const { board } = editor.getState();
+  const now = Date.now();
+  const copies = ids
+    .map((id) => board.items[id])
+    .filter(Boolean)
+    .map((it) => ({ ...structuredClone(it), id: newId(), x: it.x + 24, y: it.y + 24, createdAt: now, updatedAt: now }));
+  actions.addItems(copies);
 }
 
 function MultiPanel({ items }: { items: Item[] }) {
@@ -331,7 +412,7 @@ function MultiPanel({ items }: { items: Item[] }) {
   return (
     <aside className="inspector">
       <header>
-        <span className="type-badge">{items.length} selected</span>
+        <Badge icon={Stack}>{items.length} selected</Badge>
       </header>
       <p className="muted small pad">
         {Object.entries(counts)
@@ -373,7 +454,7 @@ function BoardPanel() {
   return (
     <aside className="inspector">
       <header>
-        <span className="type-badge">Board</span>
+        <Badge icon={MapTrifold}>Board</Badge>
       </header>
       <Section title="Board">
         <Row label="Name">
@@ -383,6 +464,7 @@ function BoardPanel() {
           {n} item{n === 1 ? '' : 's'} · saved in this browser
         </p>
         <button type="button" className="btn block" onClick={() => canvasApi.interaction?.zoomToFit()}>
+          <ArrowsOut size={16} />
           Zoom to fit everything
         </button>
       </Section>

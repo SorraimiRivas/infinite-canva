@@ -30,12 +30,12 @@ export function App() {
     <div className="app">
       <TopBar saveStatus={saveStatus} />
       <main className="workspace">
+        <Inspector />
         <div className="stage">
           <CanvasView />
           <TextEditor />
           <Toolbar />
         </div>
-        <Inspector />
       </main>
     </div>
   );

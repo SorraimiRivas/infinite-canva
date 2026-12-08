@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { actions, editor, useEditor } from '../store/store';
 import { downloadBoardFile, importBoardFile } from '../persist/boardFile';
 import { canvasApi } from '../canvas/CanvasView';
+import { ArrowClockwise, ArrowCounterClockwise, DownloadSimple, MapTrifold, UploadSimple } from '@phosphor-icons/react';
 
 export function TopBar({ saveStatus }: { saveStatus: 'saving' | 'saved' | 'error' | 'idle' }) {
   const name = useEditor((s) => s.board.name);
@@ -36,22 +37,26 @@ export function TopBar({ saveStatus }: { saveStatus: 'saving' | 'saved' | 'error
 
   return (
     <header className="topbar">
-      <span className="logo">◆</span>
+      <span className="logo">
+        <MapTrifold size={20} weight="duotone" />
+      </span>
       <input className="board-name" value={name} onChange={(e) => actions.renameBoard(e.target.value)} aria-label="Board name" />
       <span className={`save-status ${saveStatus}`}>
         {saveStatus === 'saving' ? 'Saving…' : saveStatus === 'error' ? 'Save failed' : saveStatus === 'saved' ? 'Saved locally' : ''}
       </span>
       <span className="spacer" />
-      <button type="button" className="btn" disabled={!canUndo} onClick={actions.undo} title="Undo (⌘/Ctrl Z)">
-        ↶
+      <button type="button" className="btn icon" disabled={!canUndo} onClick={actions.undo} title="Undo (⌘/Ctrl Z)" aria-label="Undo">
+        <ArrowCounterClockwise size={16} />
       </button>
-      <button type="button" className="btn" disabled={!canRedo} onClick={actions.redo} title="Redo (⌘/Ctrl ⇧ Z)">
-        ↷
+      <button type="button" className="btn icon" disabled={!canRedo} onClick={actions.redo} title="Redo (⌘/Ctrl ⇧ Z)" aria-label="Redo">
+        <ArrowClockwise size={16} />
       </button>
       <button type="button" className="btn" disabled={busy} onClick={() => fileRef.current?.click()}>
+        <UploadSimple size={16} />
         Import
       </button>
       <button type="button" className="btn primary" disabled={busy} onClick={doExport}>
+        <DownloadSimple size={16} />
         Export board
       </button>
       <input
