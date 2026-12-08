@@ -1,0 +1,77 @@
+# Board file format (`*.board.json`)
+
+The board file is the contract between the editor, the board export, and the
+MCP server / Agent Skill planned for step 4. Any agent that can read JSON can
+read a board without running the app.
+
+```jsonc
+{
+  "schema": "infinite-canvas-story/board",
+  "version": 1,
+  "exportedAt": 1765190000000,
+  "board": { /* Board, see below */ },
+  "assetData": { "<sha256>": "data:image/png;base64,..." }
+}
+```
+
+The TypeScript source of truth is [`src/model/types.ts`](../src/model/types.ts).
+
+## Board
+
+| field | meaning |
+| --- | --- |
+| `id`, `name` | board identity |
+| `items` | map of item id to item |
+| `order` | draw order, bottom to top |
+| `territories` | map of territory id to territory (step 3) |
+| `assets` | map of asset id (SHA-256 of the bytes) to `{ mime, size, name, width, height }` |
+| `camera` | last view `{ x, y, zoom }`; `x, y` is the world point at the top-left of the screen |
+
+## Items
+
+Every item has a frame in world units: `x, y, w, h`, plus `rotation`
+(radians, around the frame center), `opacity` and `locked`.
+
+Every item also carries the fields agents search:
+
+| field | meaning |
+| --- | --- |
+| `title` | short name, e.g. "Hero enters" |
+| `description` | what the item means in the story or flow |
+| `tags` | free tags |
+| `sources` | `[{ id, url, label, kind: link \| video \| image \| doc \| other, note }]` where the reference came from |
+| `territoryIds` | manual territory membership |
+
+Item types:
+
+| type | extra fields | editable in step 1 |
+| --- | --- | --- |
+| `image` | `assetId`, `radius` | yes |
+| `gif` | `assetId`, `radius`, `playing` | yes |
+| `video` | `assetId`, `radius`, `playing`, `muted`, `loop` | yes |
+| `text` | `text`, `fontSize`, `color`, `fill`, `align`, `padding`, `radius` | yes |
+| `link` | `url`, `linkTitle`, `fill`, `color`, `radius` | yes |
+| `arrow` | `start`/`end` (`{ itemId?, anchor?, point }`), `bend`, `strokeWidth`, `color`, `dash`, heads, `label` | step 2 |
+| `stroke` | `points: [x, y, pressure][]`, `strokeWidth`, `color`, `smoothing` | step 2 |
+| `path` | `nodes: [{ point, handleIn, handleOut, kind: corner \| smooth \| symmetric }]`, `closed`, `strokeWidth`, `color`, `fill`, `cornerRadius` | step 2 |
+
+Points of `arrow`, `stroke` and `path` are relative to the item's `x, y`.
+An arrow end bound to an item stores that item's id and an anchor in 0..1
+frame coordinates, so the arrow follows the item when it moves. Arrows are how
+the story flow is read: `start.itemId` comes before `end.itemId`.
+
+## Territories (step 3)
+
+```ts
+{ id, name, color, mode: 'auto' | 'manual', memberIds, description }
+```
+
+`auto` territories are recomputed from proximity and arrows; `manual` ones
+keep their member list.
+
+## Assets
+
+Binary files are content addressed by SHA-256, so the same image dropped twice
+is stored once. In the browser they live in IndexedDB (`infinite-canvas-story`
+database, `assets` store); in a board file they are inlined in `assetData` as
+data URLs.
