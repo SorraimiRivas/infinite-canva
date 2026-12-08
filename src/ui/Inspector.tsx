@@ -26,6 +26,7 @@ import {
   LockOpen,
   MapTrifold,
   Plus,
+  PushPin,
   SelectionBackground,
   SelectionForeground,
   TextAlignCenter,
@@ -151,6 +152,7 @@ function ItemPanel({ item }: { item: Item }) {
 
       <TypeSection item={item} />
       <StorySection item={item} />
+      <TerritorySection items={[item]} />
       <ArrangeSection ids={[item.id]} locked={item.locked} />
     </aside>
   );
@@ -575,6 +577,72 @@ function StorySection({ item }: { item: Item }) {
   );
 }
 
+/** Which map areas the selection is in; group it, describe the area. */
+function TerritorySection({ items }: { items: Item[] }) {
+  const territories = useEditor((s) => s.board.territories);
+  const members = items.filter((i) => i.type !== 'arrow');
+  if (!members.length) return null;
+  const ids = members.map((i) => i.id);
+  const tids = [...new Set(members.flatMap((i) => i.territoryIds ?? []))].filter((id) => territories[id]);
+  const shared = tids.length === 1 && members.every((i) => i.territoryIds?.includes(tids[0])) ? territories[tids[0]] : null;
+  const inManual = tids.some((id) => territories[id].mode === 'manual');
+  return (
+    <Section title="Area">
+      {tids.length > 0 && (
+        <div className="territory-chips">
+          {tids.map((id) => (
+            <span key={id} className="territory-chip">
+              <i style={{ background: territories[id].color }} />
+              {territories[id].name || 'Untitled'}
+              {territories[id].mode === 'manual' && <PushPin size={11} />}
+            </span>
+          ))}
+        </div>
+      )}
+      {!tids.length && <p className="muted small">Not in an area yet. Move it near other items, connect it with an arrow, or group it.</p>}
+      {shared && (
+        <>
+          <Row label="Name">
+            <input
+              className="field"
+              value={shared.name}
+              onChange={(e) => actions.updateTerritory(shared.id, { name: e.target.value })}
+            />
+          </Row>
+          <Row label="Color">
+            <ColorField value={shared.color} onChange={(color) => actions.updateTerritory(shared.id, { color })} />
+          </Row>
+          <textarea
+            className="field"
+            rows={3}
+            placeholder="What happens in this part of the story? Agents read this too."
+            value={shared.description}
+            onChange={(e) => actions.updateTerritory(shared.id, { description: e.target.value })}
+          />
+        </>
+      )}
+      <div className="btn-row">
+        <button type="button" className="btn" title="Make a manual area from the selection" onClick={() => actions.createTerritory(ids)}>
+          <Plus size={14} />
+          New area from selection
+        </button>
+        {shared?.mode === 'auto' && (
+          <button type="button" className="btn" title="Stop this area from following the layout" onClick={() => actions.pinTerritory(shared.id)}>
+            <PushPin size={14} />
+            Pin
+          </button>
+        )}
+        {inManual && (
+          <button type="button" className="btn" onClick={() => actions.removeFromTerritories(ids)}>
+            <X size={14} />
+            Remove from area
+          </button>
+        )}
+      </div>
+    </Section>
+  );
+}
+
 function ArrangeSection({ ids, locked }: { ids: string[]; locked: boolean }) {
   return (
     <Section title="Arrange">
@@ -669,6 +737,7 @@ function MultiPanel({ items }: { items: Item[] }) {
           />
         </Row>
       </Section>
+      <TerritorySection items={items} />
       <ArrangeSection ids={ids} locked={allLocked} />
     </aside>
   );

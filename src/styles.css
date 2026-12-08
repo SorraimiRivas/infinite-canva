@@ -1027,3 +1027,151 @@ button.chip {
   white-space: nowrap;
   color: var(--text);
 }
+
+/* ---------------------------------------------------------------- map panel */
+.map-panel {
+  position: absolute;
+  right: 16px;
+  bottom: 72px;
+  width: 258px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 6px 24px rgba(31, 29, 26, 0.1);
+  z-index: 5;
+  overflow: visible;
+}
+.map-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+}
+.map-head .muted {
+  margin-left: auto;
+  font-weight: 400;
+}
+.minimap {
+  display: block;
+  margin: 0 8px;
+  border-radius: 8px;
+  background: #f8f7f4;
+  border: 1px solid var(--line);
+  cursor: crosshair;
+  touch-action: none;
+}
+.map-empty {
+  margin: 8px 12px;
+  line-height: 1.4;
+}
+.legend {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0 4px;
+  max-height: 180px;
+  overflow-y: auto;
+}
+.legend-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 6px;
+  border-radius: 6px;
+}
+.legend-row:hover {
+  background: #f4f2ee;
+}
+.swatch {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border-radius: 4px;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  cursor: pointer;
+}
+.swatch.on {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+.legend-name {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+input.legend-name {
+  padding: 2px 6px;
+  cursor: text;
+}
+.legend-palette {
+  position: absolute;
+  left: 4px;
+  bottom: calc(100% + 4px);
+  display: grid;
+  grid-template-columns: repeat(5, 18px);
+  gap: 6px;
+  padding: 8px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 6px 24px rgba(31, 29, 26, 0.14);
+  z-index: 2;
+}
+.legend-palette .swatch {
+  width: 18px;
+  height: 18px;
+}
+.grouping {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 8px 12px 10px;
+  border-top: 1px solid var(--line);
+}
+.grouping label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.grouping-gap input {
+  flex: 1;
+  accent-color: var(--accent);
+}
+.territory-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.territory-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px 3px 6px;
+  border-radius: 999px;
+  background: #f4f2ee;
+  font-size: 12px;
+}
+.territory-chip i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}

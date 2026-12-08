@@ -8,6 +8,8 @@ import { TopBar } from './ui/TopBar';
 import { actions } from './store/store';
 import { loadLastBoard } from './persist/db';
 import { startAutosave } from './persist/autosave';
+import { startTerritoryWatcher } from './store/territoryWatcher';
+import { MapPanel } from './ui/MapPanel';
 
 export function App() {
   const [ready, setReady] = useState(false);
@@ -15,14 +17,19 @@ export function App() {
 
   useEffect(() => {
     let stop: (() => void) | undefined;
+    let stopTerritories: (() => void) | undefined;
     loadLastBoard()
       .then((b) => b && actions.loadBoard(b))
       .catch((e) => console.error('Could not load board', e))
       .finally(() => {
         stop = startAutosave(setSaveStatus);
+        stopTerritories = startTerritoryWatcher();
         setReady(true);
       });
-    return () => stop?.();
+    return () => {
+      stop?.();
+      stopTerritories?.();
+    };
   }, []);
 
   if (!ready) return <div className="loading">Loading board…</div>;
@@ -37,6 +44,7 @@ export function App() {
           <TextEditor />
           <ArrowLabelEditor />
           <Toolbar />
+          <MapPanel />
         </div>
         <Inspector />
       </main>

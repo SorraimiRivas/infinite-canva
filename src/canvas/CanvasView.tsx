@@ -3,6 +3,7 @@ import { editor, type EditorState } from '../store/store';
 import { Renderer } from './renderer';
 import { Interaction } from './interaction';
 import { setViewportSize } from './insert';
+import { mapState } from '../store/mapState';
 
 /** Imperative handle used by the toolbar (zoom buttons). */
 export const canvasApi: { interaction: Interaction | null; renderer: Renderer | null } = {
@@ -54,7 +55,12 @@ export function CanvasView() {
         interaction!.requestOverlay();
       };
       apply(editor.getState());
-      unsub = editor.subscribe(apply);
+      const unsubEditor = editor.subscribe(apply);
+      const unsubMap = mapState.subscribe((m) => renderer.setHoverTerritory(m.hoverTerritoryId));
+      unsub = () => {
+        unsubEditor();
+        unsubMap();
+      };
     });
 
     return () => {
