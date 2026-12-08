@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { actions, editor, useEditor } from '../store/store';
 import { downloadBoardFile, importBoardFile } from '../persist/boardFile';
 import { canvasApi } from '../canvas/CanvasView';
-import { ArrowClockwise, ArrowCounterClockwise, DownloadSimple, MapTrifold, Robot, SidebarSimple, SlidersHorizontal, UploadSimple } from '@phosphor-icons/react';
+import { ArrowClockwise, ArrowCounterClockwise, DownloadSimple, MapTrifold, Monitor, Moon, Sun, Robot, SidebarSimple, SlidersHorizontal, UploadSimple } from '@phosphor-icons/react';
 import { toggleDrawer, useIsMobile, useUi } from '../store/uiState';
 import { setAgentBridge, useBridge } from '../agent/host';
+import { cycleTheme, useTheme } from '../theme/theme';
 
 export function TopBar({ saveStatus }: { saveStatus: 'saving' | 'saved' | 'error' | 'idle' }) {
   const name = useEditor((s) => s.board.name);
@@ -69,6 +70,7 @@ export function TopBar({ saveStatus }: { saveStatus: 'saving' | 'saved' | 'error
       <button type="button" className="btn icon" disabled={!canRedo} onClick={actions.redo} title="Redo (⌘/Ctrl ⇧ Z)" aria-label="Redo">
         <ArrowClockwise size={16} />
       </button>
+      <ThemeButton />
       <button type="button" className={`btn ${mobile ? 'icon' : ''}`} disabled={busy} onClick={() => fileRef.current?.click()} title="Import a board file">
         <UploadSimple size={16} />
         {!mobile && 'Import'}
@@ -100,6 +102,18 @@ export function TopBar({ saveStatus }: { saveStatus: 'saving' | 'saved' | 'error
         }}
       />
     </header>
+  );
+}
+
+/** One button that cycles Night → Day → System. */
+function ThemeButton() {
+  const pref = useTheme((s) => s.pref);
+  const label = pref === 'night' ? 'Night theme' : pref === 'day' ? 'Day theme' : 'Theme follows your system';
+  const Icon = pref === 'night' ? Moon : pref === 'day' ? Sun : Monitor;
+  return (
+    <button type="button" className="btn icon" onClick={cycleTheme} title={`${label}. Click to switch.`} aria-label={label}>
+      <Icon size={16} />
+    </button>
   );
 }
 

@@ -1,4 +1,5 @@
 import { Application, Container, Graphics, Rectangle, Text } from 'pixi.js';
+import { canvasTheme } from '../theme/theme';
 import { groupingOf, territoryShape } from '../model/territories';
 import type { Board, Camera, Id, Item, PathItem, Vec2 } from '../model/types';
 import { add, pathNodesWorld, pathPolyline } from '../model/curves';
@@ -9,7 +10,6 @@ import { arrowEnds } from '../model/factory';
 
 export const HANDLE = 8; // screen px
 export const ROTATE_OFFSET = 24; // screen px above the top edge
-const ACCENT = 0x3a6ee8;
 
 export interface OverlayState {
   selection: Item[];
@@ -65,6 +65,15 @@ export class Renderer {
     for (const v of this.views.values()) v.destroy();
     this.views.clear();
     this.app.destroy(true, { children: true });
+  }
+
+  /** Redraw every item after a theme change (default ink and canvas colours follow the theme). */
+  refreshTheme() {
+    for (const v of this.views.values()) v.destroy();
+    this.views.clear();
+    const board = this.lastBoard;
+    this.lastBoard = null;
+    if (board) this.sync(board);
   }
 
   sync(board: Board) {
@@ -194,7 +203,7 @@ export class Renderer {
         target: this.world,
         frame,
         resolution: scale,
-        clearColor: '#f4f2ee',
+        clearColor: canvasTheme.ground,
       }) as HTMLCanvasElement;
       const url = canvas.toDataURL('image/jpeg', 0.85);
       return {
@@ -271,11 +280,11 @@ export class Renderer {
         const { a, b } = arrowEnds(it);
         const sa = toS(a);
         const sb = toS(b);
-        g.moveTo(sa.x, sa.y).lineTo(sb.x, sb.y).stroke({ width: width + 2, color: ACCENT, alpha: alpha * 0.5 });
+        g.moveTo(sa.x, sa.y).lineTo(sb.x, sb.y).stroke({ width: width + 2, color: canvasTheme.selection, alpha: alpha * 0.5 });
         return;
       }
       const c = corners(it).map(toS);
-      g.poly(c.flatMap((p) => [p.x, p.y]), true).stroke({ width, color: ACCENT, alpha });
+      g.poly(c.flatMap((p) => [p.x, p.y]), true).stroke({ width, color: canvasTheme.selection, alpha });
     };
 
     const selIds = new Set(s.selection.map((i) => i.id));
@@ -288,7 +297,7 @@ export class Renderer {
       const t = this.views.get(s.bindTargetId)?.item;
       if (t) {
         const c = corners(t).map(toS);
-        g.poly(c.flatMap((p) => [p.x, p.y]), true).stroke({ width: 3, color: ACCENT, alpha: 0.9 });
+        g.poly(c.flatMap((p) => [p.x, p.y]), true).stroke({ width: 3, color: canvasTheme.selection, alpha: 0.9 });
       }
     }
 
@@ -300,20 +309,20 @@ export class Renderer {
       if (it.type === 'arrow') {
         if (s.showHandles && !it.locked) {
           const { a, b } = arrowEnds(it);
-          for (const p of [toS(a), toS(b)]) g.circle(p.x, p.y, HANDLE / 2 + 1).fill(0xffffff).stroke({ width: 1.5, color: ACCENT });
+          for (const p of [toS(a), toS(b)]) g.circle(p.x, p.y, HANDLE / 2 + 1).fill(0xffffff).stroke({ width: 1.5, color: canvasTheme.selection });
           const m = toS(arrowMidHandle(it));
-          g.circle(m.x, m.y, HANDLE / 2 - 0.5).fill(ACCENT).stroke({ width: 1.5, color: 0xffffff });
+          g.circle(m.x, m.y, HANDLE / 2 - 0.5).fill(canvasTheme.selection).stroke({ width: 1.5, color: 0xffffff });
         }
       } else if (s.showHandles && !it.locked && s.editingId !== it.id) {
         for (const h of handlePositions(it)) {
           const p = toS(h.world);
-          g.rect(p.x - HANDLE / 2, p.y - HANDLE / 2, HANDLE, HANDLE).fill(0xffffff).stroke({ width: 1.5, color: ACCENT });
+          g.rect(p.x - HANDLE / 2, p.y - HANDLE / 2, HANDLE, HANDLE).fill(0xffffff).stroke({ width: 1.5, color: canvasTheme.selection });
         }
         const rp = rotateHandle(it, this.camera.zoom);
         const top = toS(handleWorld(it, 0, -1));
         const r = toS(rp);
-        g.moveTo(top.x, top.y).lineTo(r.x, r.y).stroke({ width: 1, color: ACCENT });
-        g.circle(r.x, r.y, HANDLE / 2 + 1).fill(0xffffff).stroke({ width: 1.5, color: ACCENT });
+        g.moveTo(top.x, top.y).lineTo(r.x, r.y).stroke({ width: 1, color: canvasTheme.selection });
+        g.circle(r.x, r.y, HANDLE / 2 + 1).fill(0xffffff).stroke({ width: 1.5, color: canvasTheme.selection });
       }
     } else if (s.selection.length > 1) {
       for (const it of s.selection) outline(it, 1, 0.7);
@@ -321,11 +330,11 @@ export class Renderer {
       if (b) {
         const a = toS(b);
         const z = this.camera.zoom;
-        g.rect(a.x, a.y, b.w * z, b.h * z).stroke({ width: 1.5, color: ACCENT });
+        g.rect(a.x, a.y, b.w * z, b.h * z).stroke({ width: 1.5, color: canvasTheme.selection });
         if (s.showHandles)
           for (const [sx, sy] of CORNERS) {
             const p = toS({ x: b.x + ((sx + 1) / 2) * b.w, y: b.y + ((sy + 1) / 2) * b.h });
-            g.rect(p.x - HANDLE / 2, p.y - HANDLE / 2, HANDLE, HANDLE).fill(0xffffff).stroke({ width: 1.5, color: ACCENT });
+            g.rect(p.x - HANDLE / 2, p.y - HANDLE / 2, HANDLE, HANDLE).fill(0xffffff).stroke({ width: 1.5, color: canvasTheme.selection });
           }
       }
     }
@@ -336,11 +345,11 @@ export class Renderer {
         const nodes = pathNodesWorld(path);
         const last = toS(nodes[nodes.length - 1].point);
         const cur = toS(s.pen.cursor);
-        g.moveTo(last.x, last.y).lineTo(cur.x, cur.y).stroke({ width: 1, color: ACCENT, alpha: 0.8 });
+        g.moveTo(last.x, last.y).lineTo(cur.x, cur.y).stroke({ width: 1, color: canvasTheme.selection, alpha: 0.8 });
         nodes.forEach((n, i) => {
           const q = toS(n.point);
-          if (i === 0 && nodes.length >= 2) g.circle(q.x, q.y, HANDLE / 2 + 2).stroke({ width: 1.5, color: ACCENT });
-          g.rect(q.x - 3, q.y - 3, 6, 6).fill(0xffffff).stroke({ width: 1.5, color: ACCENT });
+          if (i === 0 && nodes.length >= 2) g.circle(q.x, q.y, HANDLE / 2 + 2).stroke({ width: 1.5, color: canvasTheme.selection });
+          g.rect(q.x - 3, q.y - 3, 6, 6).fill(0xffffff).stroke({ width: 1.5, color: canvasTheme.selection });
         });
       }
     }
@@ -349,8 +358,8 @@ export class Renderer {
       const a = toS(s.marquee);
       const z = this.camera.zoom;
       g.rect(a.x, a.y, s.marquee.w * z, s.marquee.h * z)
-        .fill({ color: ACCENT, alpha: 0.08 })
-        .stroke({ width: 1, color: ACCENT });
+        .fill({ color: canvasTheme.selection, alpha: 0.08 })
+        .stroke({ width: 1, color: canvasTheme.selection });
     }
   }
   private drawPathEdit(path: PathItem, nodeId: Id | null) {
@@ -361,7 +370,7 @@ export class Renderer {
     if (line.length > 1) {
       g.moveTo(line[0].x, line[0].y);
       for (const q of line.slice(1)) g.lineTo(q.x, q.y);
-      g.stroke({ width: 1.5, color: ACCENT });
+      g.stroke({ width: 1.5, color: canvasTheme.selection });
     }
     const sel = nodes.findIndex((n) => n.id === nodeId);
     const showHandles = new Set<number>([sel, sel - 1, sel + 1].filter((i) => i >= 0 && i < nodes.length));
@@ -375,8 +384,8 @@ export class Renderer {
       for (const h of [n.handleIn, n.handleOut]) {
         if (Math.abs(h.x) < 1e-6 && Math.abs(h.y) < 1e-6) continue;
         const q = toS(add(n.point, h));
-        g.moveTo(p.x, p.y).lineTo(q.x, q.y).stroke({ width: 1, color: ACCENT, alpha: 0.8 });
-        g.circle(q.x, q.y, 4).fill(i === sel ? ACCENT : 0xffffff).stroke({ width: 1.5, color: ACCENT });
+        g.moveTo(p.x, p.y).lineTo(q.x, q.y).stroke({ width: 1, color: canvasTheme.selection, alpha: 0.8 });
+        g.circle(q.x, q.y, 4).fill(i === sel ? canvasTheme.selection : 0xffffff).stroke({ width: 1.5, color: canvasTheme.selection });
       }
     }
     nodes.forEach((n, i) => {
@@ -384,7 +393,7 @@ export class Renderer {
       const r = i === sel ? 5 : 4;
       if (n.kind === 'corner') g.rect(p.x - r, p.y - r, r * 2, r * 2);
       else g.circle(p.x, p.y, r);
-      g.fill(i === sel ? ACCENT : 0xffffff).stroke({ width: 1.5, color: ACCENT });
+      g.fill(i === sel ? canvasTheme.selection : 0xffffff).stroke({ width: 1.5, color: canvasTheme.selection });
     });
   }
 }

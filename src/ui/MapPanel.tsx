@@ -8,6 +8,7 @@ import { mapState, useMapState } from '../store/mapState';
 import { viewportSize } from '../canvas/insert';
 import { canvasApi } from '../canvas/CanvasView';
 import { isMobile } from '../store/uiState';
+import { Toggle } from './fields';
 
 const MAP_W = 240;
 const MAP_H = 150;
@@ -236,15 +237,16 @@ function GroupingControls() {
   useEffect(() => setGap(grouping.gap), [grouping.gap]);
   return (
     <div className="grouping">
-      <label className="small">
-        <input type="checkbox" checked={grouping.auto} onChange={(e) => actions.setGrouping({ auto: e.target.checked })} />
-        Auto-group nearby items
-      </label>
+      <div className="small switch-row">
+        <span>Auto-group nearby items</span>
+        <Toggle label="Auto-group nearby items" value={grouping.auto} onChange={(v) => actions.setGrouping({ auto: v })} />
+      </div>
       {grouping.auto && (
         <label className="small grouping-gap" title="How close items must be to share an area">
           Reach
           <input
             type="range"
+            style={{ '--fill': `${((gap - 40) / 560) * 100}%` } as React.CSSProperties}
             min={40}
             max={600}
             step={20}

@@ -77,8 +77,10 @@ export function ColorField({
   const none = value === 'transparent';
   return (
     <span className="color">
-      <input type="color" value={none ? '#ffffff' : value} onChange={(e) => onChange(e.target.value)} />
-      <span className="mono">{none ? 'none' : value}</span>
+      <label className={`swatch-input ${none ? 'none' : ''}`} style={none ? undefined : { background: value }} title="Pick a colour">
+        <input type="color" value={none ? '#ffffff' : value} onChange={(e) => onChange(e.target.value)} />
+      </label>
+      <span className="mono">{none ? 'None' : value.replace('#', '').toUpperCase()}</span>
       {allowNone && (
         <button type="button" className={`chip ${none ? 'on' : ''}`} onClick={() => onChange(none ? '#ffffff' : 'transparent')}>
           None
@@ -88,8 +90,12 @@ export function ColorField({
   );
 }
 
-export function Toggle({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) {
-  return <input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} />;
+export function Toggle({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label?: string }) {
+  return (
+    <button type="button" role="switch" aria-checked={value} aria-label={label} className={`switch ${value ? 'on' : ''}`} onClick={() => onChange(!value)}>
+      <span className="switch-knob" />
+    </button>
+  );
 }
 
 export function Segmented<T extends string>({
