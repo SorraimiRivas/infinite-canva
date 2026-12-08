@@ -967,3 +967,63 @@ button.chip {
 .asset-actions button:hover {
   background: var(--accent);
 }
+
+.label-editor {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  z-index: 2;
+  border: 2px solid var(--accent);
+  border-radius: 999px;
+  padding: 3px 10px;
+  background: #fff;
+  text-align: center;
+  outline: none;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.12);
+}
+
+.width-dot {
+  display: inline-block;
+  width: 14px;
+  background: currentColor;
+  border-radius: 4px;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+.segmented.full button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.swatch.none {
+  background: linear-gradient(135deg, transparent 45%, #c8412f 45%, #c8412f 55%, transparent 55%), #2c2a26;
+}
+.menu-tips {
+  margin: 4px 8px 6px;
+  padding-left: 14px;
+  color: #c9c3b8;
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+.menu-tips b {
+  color: #fff;
+  font-weight: 600;
+}
+
+.connection {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: #f4f7fe;
+  color: var(--accent);
+  font-size: 12px;
+}
+.connection span {
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+}

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { CanvasView } from './canvas/CanvasView';
-import { TextEditor } from './canvas/TextEditor';
+import { ArrowLabelEditor, TextEditor } from './canvas/TextEditor';
 import { Inspector } from './ui/Inspector';
 import { LibraryPanel } from './ui/LibraryPanel';
 import { Toolbar } from './ui/Toolbar';
@@ -35,6 +35,7 @@ export function App() {
         <div className="stage">
           <CanvasView />
           <TextEditor />
+          <ArrowLabelEditor />
           <Toolbar />
         </div>
         <Inspector />

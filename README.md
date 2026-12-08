@@ -43,6 +43,7 @@ npm run build    # type check + production build in dist/
 | keys | action |
 | --- | --- |
 | V / H / T | select / pan / text tool |
+| A / D / P | arrow / draw / pen tool |
 | Delete, Backspace | delete selection |
 | ⌘/Ctrl Z, ⌘/Ctrl ⇧ Z | undo, redo |
 | ⌘/Ctrl D, C, X, V | duplicate, copy, cut, paste |
@@ -52,6 +53,24 @@ npm run build    # type check + production build in dist/
 | arrows (Shift ×10) | nudge |
 | ⌘/Ctrl + / − / 0 | zoom in / out / 100% |
 | Shift 1 / Shift 2 | fit everything / fit selection |
+
+## Step 2: drawing and story tools
+
+- **Arrow (A):** drag from one item to another. Each end attaches to the
+  item under it and follows it when it moves or resizes. Drag an end handle
+  onto another item to reconnect it, or into empty space to free it. Drag
+  the middle dot to curve the arrow. Double-click to add a label ("cuts to",
+  "then"). Arrow, line or two-way; solid, dashed or dotted.
+- **Draw (D):** freehand strokes with pressure (stylus) and smoothing.
+- **Pen (P):** click for corner points, click-drag for curve points (Alt
+  breaks the handle), click the first point to close, Enter or double-click
+  to finish. Double-click a path (or **Edit points** in the inspector) to
+  drag points and handles, double-click a point to toggle corner/curve,
+  double-click a line to add a point, Delete to remove one. The inspector
+  sets the point count (adds or removes points while keeping the shape),
+  corner radius, fill, and the selected point's type (corner, smooth,
+  symmetric).
+- Tool options (width, color, style) live in each tool's popup in the dock.
 
 ## Roadmap
 

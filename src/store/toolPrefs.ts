@@ -7,6 +7,17 @@ export interface ToolPrefs {
   textSize: number;
   textColor: string | null; // null = preset's own color
   mediaSize: MediaSizeId;
+  arrowHeads: 'arrow' | 'line' | 'both';
+  arrowColor: string;
+  arrowWidth: number;
+  arrowDash: 'solid' | 'dashed' | 'dotted';
+  arrowCurved: boolean;
+  drawColor: string;
+  drawWidth: number;
+  drawSmoothing: number;
+  penColor: string;
+  penWidth: number;
+  penFill: string;
 }
 
 export type TextPresetId = 'sticky' | 'plain' | 'card' | 'dark';
@@ -39,7 +50,31 @@ export const MEDIA_SIZES: Record<MediaSizeId, { label: string; px: number }> = {
 };
 
 const KEY = 'ics:toolPrefs';
-const defaults: ToolPrefs = { textPreset: 'sticky', textSize: 20, textColor: null, mediaSize: 'medium' };
+const defaults: ToolPrefs = {
+  textPreset: 'sticky',
+  textSize: 20,
+  textColor: null,
+  mediaSize: 'medium',
+  arrowHeads: 'arrow',
+  arrowColor: '#1f1d1a',
+  arrowWidth: 3,
+  arrowDash: 'solid',
+  arrowCurved: false,
+  drawColor: '#1f1d1a',
+  drawWidth: 6,
+  drawSmoothing: 0.5,
+  penColor: '#1f1d1a',
+  penWidth: 3,
+  penFill: 'transparent',
+};
+
+export const STROKE_COLORS = ['#1f1d1a', '#5b5750', '#c8412f', '#e0812b', '#e6c02e', '#2f8f5b', '#3a6ee8', '#7a4fd6'];
+export const STROKE_WIDTHS = [
+  { label: 'Thin', value: 2 },
+  { label: 'Regular', value: 4 },
+  { label: 'Bold', value: 8 },
+  { label: 'Heavy', value: 16 },
+];
 
 function load(): ToolPrefs {
   try {

@@ -14,8 +14,11 @@ import type {
   Vec2,
 } from '../model/types';
 import { domainOf } from '../model/factory';
+import { VGraphics } from './vgraphics';
+import { arrowControl, arrowPolyline, isZero, len, lerp, mul, quadAt, sub } from '../model/curves';
+import getStroke from 'perfect-freehand';
 import { gifSource, imageTexture, videoElement } from './media';
-import { linkMetaStyle, linkTitleStyle, textStyleFor } from './textStyle';
+import { FONT_FAMILY, linkMetaStyle, linkTitleStyle, textStyleFor } from './textStyle';
 
 /** One Pixi display object tree per board item. */
 export abstract class ItemView<T extends Item = Item> {
@@ -43,6 +46,23 @@ export abstract class ItemView<T extends Item = Item> {
 
   abstract draw(item: T, prev?: T): void;
 
+  protected detail = 1;
+
+  /** Re-tessellate vector graphics for the zoom level (see VGraphics). */
+  setDetail(k: number) {
+    if (this.detail === k || this.destroyed) return;
+    this.detail = k;
+    const visit = (c: Container) => {
+      for (const ch of c.children) {
+        if (ch instanceof VGraphics) ch.setDetail(k);
+        if (ch instanceof Container) visit(ch);
+      }
+      if (c.mask instanceof VGraphics) c.mask.setDetail(k);
+    };
+    visit(this.root);
+    this.draw(this.item);
+  }
+
   /** Called when zoom settles so text stays crisp. */
   setTextResolution(_r: number) {}
 
@@ -61,9 +81,9 @@ function roundedMask(g: Graphics, w: number, h: number, r: number) {
 
 /** Shared base for image / gif / video: placeholder, sprite, rounded mask. */
 abstract class MediaView<T extends ImageItem | GifItem | VideoItem> extends ItemView<T> {
-  protected placeholder = new Graphics();
+  protected placeholder = new VGraphics();
   protected display: Sprite | null = null;
-  protected mask = new Graphics();
+  protected mask = new VGraphics();
 
   constructor(item: T) {
     super(item);
@@ -188,7 +208,7 @@ export class VideoView extends MediaView<VideoItem> {
 }
 
 export class TextView extends ItemView<TextItem> {
-  private bg = new Graphics();
+  private bg = new VGraphics();
   private text: Text;
 
   constructor(item: TextItem) {
@@ -227,8 +247,8 @@ export class TextView extends ItemView<TextItem> {
 }
 
 export class LinkView extends ItemView<LinkItem> {
-  private bg = new Graphics();
-  private icon = new Graphics();
+  private bg = new VGraphics();
+  private icon = new VGraphics();
   private title: Text;
   private meta: Text;
 
@@ -273,67 +293,117 @@ const clampLines = (s: string, _lines: number, chars: number) => truncate(s.repl
 
 // --- Step 2 item types: drawn read-only now so boards made later still render. ---
 
+/** Outline polygon for a freehand stroke (pressure-aware). */
+export function strokeOutline(item: Pick<StrokeItem, 'points' | 'strokeWidth' | 'smoothing'>, last = true): number[] {
+  const pts = item.points;
+  const simulate = pts.every((p) => Math.abs(p[2] - 0.5) < 1e-3);
+  const outline = getStroke(pts, {
+    size: item.strokeWidth,
+    thinning: 0.55,
+    smoothing: item.smoothing,
+    streamline: 0.35 + item.smoothing * 0.3,
+    simulatePressure: simulate,
+    last,
+  });
+  return outline.flat();
+}
+
 export class StrokeView extends ItemView<StrokeItem> {
-  private g = new Graphics();
+  private g = new VGraphics();
   constructor(item: StrokeItem) {
     super(item);
     this.root.addChild(this.g);
     this.update(item);
   }
-  protected applyFrame() {
-    this.root.position.set(this.item.x, this.item.y);
-    this.root.alpha = this.item.opacity;
-  }
-  draw(item: StrokeItem) {
+  draw(item: StrokeItem, prev?: StrokeItem) {
+    if (prev && prev.points === item.points && prev.strokeWidth === item.strokeWidth && prev.smoothing === item.smoothing && prev.color === item.color && prev.w === item.w && prev.h === item.h) return;
     this.g.clear();
-    const pts = item.points;
-    if (!pts.length) return;
-    this.g.moveTo(pts[0][0], pts[0][1]);
-    for (const p of pts.slice(1)) this.g.lineTo(p[0], p[1]);
-    this.g.stroke({ width: item.strokeWidth, color: item.color, cap: 'round', join: 'round' });
+    if (!item.points.length) return;
+    if (item.points.length === 1) {
+      const [x, y] = item.points[0];
+      this.g.circle(x, y, item.strokeWidth / 2).fill(item.color);
+      return;
+    }
+    const poly = strokeOutline(item);
+    if (poly.length < 6) return;
+    // Smooth outline: quadratic curves through midpoints of the outline points.
+    const n = poly.length / 2;
+    const P = (i: number) => ({ x: poly[(i % n) * 2], y: poly[(i % n) * 2 + 1] });
+    const g = this.g;
+    const m0 = lerp(P(0), P(1), 0.5);
+    g.moveTo(m0.x, m0.y);
+    for (let i = 1; i <= n; i++) {
+      const p = P(i);
+      const m = lerp(p, P(i + 1), 0.5);
+      g.quadraticCurveTo(p.x, p.y, m.x, m.y);
+    }
+    g.closePath().fill(item.color);
   }
 }
 
+/** Build a pen path into a Graphics (shared by the view and the editing overlay). */
+export function tracePath(g: Graphics, item: Pick<PathItem, 'nodes' | 'closed' | 'cornerRadius'>) {
+  const n = item.nodes;
+  if (n.length < 2) return false;
+  const P = (i: number) => n[(i + n.length) % n.length];
+  const straightAt = (i: number) => {
+    const k = P(i);
+    return k.kind === 'corner' && isZero(k.handleIn) && isZero(k.handleOut) && isZero(P(i - 1).handleOut) && isZero(P(i + 1).handleIn);
+  };
+  const r = item.cornerRadius;
+  const rounded = (i: number) => r > 0 && straightAt(i) && (item.closed || (i > 0 && i < n.length - 1));
+  // Start: for a closed path that starts on a rounded corner, begin mid-way along the first edge.
+  let start = n[0].point;
+  if (item.closed && rounded(0)) start = lerp(n[0].point, n[1].point, 0.5);
+  g.moveTo(start.x, start.y);
+  const count = item.closed ? n.length : n.length - 1;
+  const first = item.closed && rounded(0) ? 1 : 1;
+  for (let s = first - 1; s < count; s++) {
+    const a = P(s);
+    const b = P(s + 1);
+    const bi = (s + 1) % n.length;
+    if (isZero(a.handleOut) && isZero(b.handleIn)) {
+      if (rounded(bi) && !(bi === 0 && !item.closed)) {
+        const c = P(bi + 1).point;
+        g.arcTo(b.point.x, b.point.y, c.x, c.y, r);
+      } else g.lineTo(b.point.x, b.point.y);
+    } else {
+      g.bezierCurveTo(a.point.x + a.handleOut.x, a.point.y + a.handleOut.y, b.point.x + b.handleIn.x, b.point.y + b.handleIn.y, b.point.x, b.point.y);
+    }
+  }
+  if (item.closed) {
+    if (rounded(0)) g.lineTo(start.x, start.y);
+    g.closePath();
+  }
+  return true;
+}
+
 export class PathView extends ItemView<PathItem> {
-  private g = new Graphics();
+  private g = new VGraphics();
   constructor(item: PathItem) {
     super(item);
     this.root.addChild(this.g);
     this.update(item);
   }
-  protected applyFrame() {
-    this.root.position.set(this.item.x, this.item.y);
-    this.root.alpha = this.item.opacity;
-  }
   draw(item: PathItem) {
     const g = this.g.clear();
-    const n = item.nodes;
-    if (n.length < 2) return;
-    g.moveTo(n[0].point.x, n[0].point.y);
-    const seg = (a: (typeof n)[0], b: (typeof n)[0]) =>
-      g.bezierCurveTo(
-        a.point.x + a.handleOut.x,
-        a.point.y + a.handleOut.y,
-        b.point.x + b.handleIn.x,
-        b.point.y + b.handleIn.y,
-        b.point.x,
-        b.point.y,
-      );
-    for (let i = 1; i < n.length; i++) seg(n[i - 1], n[i]);
-    if (item.closed) {
-      seg(n[n.length - 1], n[0]);
-      g.closePath();
-      if (item.fill !== 'transparent') g.fill(item.fill);
+    if (!tracePath(g, item)) {
+      if (item.nodes[0]) g.circle(item.nodes[0].point.x, item.nodes[0].point.y, Math.max(2, item.strokeWidth)).fill(item.color);
+      return;
     }
-    g.stroke({ width: item.strokeWidth, color: item.color, cap: 'round', join: 'round' });
+    if (item.closed && item.fill !== 'transparent') g.fill(item.fill);
+    if (item.strokeWidth > 0) g.stroke({ width: item.strokeWidth, color: item.color, cap: 'round', join: 'round' });
   }
 }
 
 export class ArrowView extends ItemView<ArrowItem> {
-  private g = new Graphics();
+  private g = new VGraphics();
+  private labelBg = new VGraphics();
+  private label: Text;
   constructor(item: ArrowItem) {
     super(item);
-    this.root.addChild(this.g);
+    this.label = new Text({ text: '', style: { fontFamily: FONT_FAMILY, fontSize: 14, fill: '#1f1d1a' }, resolution: 2 });
+    this.root.addChild(this.g, this.labelBg, this.label);
     this.update(item);
   }
   protected applyFrame() {
@@ -346,21 +416,25 @@ export class ArrowView extends ItemView<ArrowItem> {
     const a = item.start.point;
     const b = item.end.point;
     const w = item.strokeWidth;
-    const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-    const ux = (b.x - a.x) / len;
-    const uy = (b.y - a.y) / len;
     const head = 6 + w * 2.2;
-    // Pull the line back under arrow heads so the tip stays sharp.
-    const trimA = item.startHead === 'arrow' ? head * 0.6 : 0;
-    const trimB = item.endHead === 'arrow' ? head * 0.6 : 0;
-    const g = this.g
-      .clear()
-      .moveTo(a.x + ux * trimA, a.y + uy * trimA)
-      .lineTo(b.x - ux * trimB, b.y - uy * trimB)
-      .stroke({ width: w, color: item.color, cap: 'round' });
-    const drawHead = (p: Vec2, dx: number, dy: number, kind: ArrowItem['endHead']) => {
+    const pts = arrowPolyline(a, b, item.bend, 32);
+    // Tangents at the ends for the heads.
+    const tA = sub(pts[0], pts[1]);
+    const tB = sub(pts[pts.length - 1], pts[pts.length - 2]);
+    const trim = (p: Vec2, t: Vec2, kind: ArrowItem['endHead']) => {
+      if (kind !== 'arrow') return p;
+      const L = len(t) || 1;
+      return sub(p, mul(t, (head * 0.6) / L));
+    };
+    const line = [...pts];
+    line[0] = trim(pts[0], tA, item.startHead);
+    line[line.length - 1] = trim(pts[pts.length - 1], tB, item.endHead);
+    const g = this.g.clear();
+    strokeDashed(g, line, item.dash, w);
+    g.stroke({ width: w, color: item.color, cap: 'round', join: 'round' });
+    const drawHead = (p: Vec2, t: Vec2, kind: ArrowItem['endHead']) => {
       if (kind === 'arrow') {
-        const ang = Math.atan2(dy, dx);
+        const ang = Math.atan2(t.y, t.x);
         g.poly([
           p.x,
           p.y,
@@ -371,13 +445,64 @@ export class ArrowView extends ItemView<ArrowItem> {
         ]).fill(item.color);
       } else if (kind === 'dot') g.circle(p.x, p.y, w * 1.6 + 2).fill(item.color);
     };
-    drawHead(b, ux, uy, item.endHead);
-    drawHead(a, -ux, -uy, item.startHead);
+    drawHead(pts[pts.length - 1], tB, item.endHead);
+    drawHead(pts[0], tA, item.startHead);
+
+    // Label pill at the curve's midpoint.
+    this.label.text = item.label;
+    this.labelBg.clear();
+    this.label.visible = !!item.label;
+    if (item.label) {
+      const mid = item.bend ? quadAt(a, arrowControl(a, b, item.bend), b, 0.5) : lerp(a, b, 0.5);
+      const pw = this.label.width + 14;
+      const ph = this.label.height + 6;
+      this.labelBg.roundRect(mid.x - pw / 2, mid.y - ph / 2, pw, ph, ph / 2).fill('#ffffff').stroke({ width: 1, color: item.color, alpha: 0.35 });
+      this.label.position.set(mid.x - this.label.width / 2, mid.y - this.label.height / 2);
+    }
+  }
+  setTextResolution(r: number) {
+    this.label.resolution = r;
+  }
+  setEditing(editing: boolean) {
+    this.label.visible = !editing && !!this.item.label;
+    this.labelBg.visible = !editing;
+  }
+}
+
+/** Polyline into `g` as solid, dashed or dotted (caller strokes). */
+function strokeDashed(g: Graphics, pts: Vec2[], dash: ArrowItem['dash'], w: number) {
+  if (dash === 'solid') {
+    g.moveTo(pts[0].x, pts[0].y);
+    for (const p of pts.slice(1)) g.lineTo(p.x, p.y);
+    return;
+  }
+  const on = dash === 'dashed' ? w * 3 + 6 : 0.1;
+  const off = dash === 'dashed' ? w * 2 + 6 : w * 2 + 2;
+  let drawing = true;
+  let left = on;
+  g.moveTo(pts[0].x, pts[0].y);
+  for (let i = 1; i < pts.length; i++) {
+    let a = pts[i - 1];
+    const b = pts[i];
+    let seg = len(sub(b, a));
+    while (seg > 0) {
+      const step = Math.min(seg, left);
+      const p = lerp(a, b, step / len(sub(b, a)));
+      if (drawing) g.lineTo(p.x, p.y);
+      else g.moveTo(p.x, p.y);
+      seg -= step;
+      left -= step;
+      a = p;
+      if (left <= 1e-6) {
+        drawing = !drawing;
+        left = drawing ? on : off;
+      }
+    }
   }
 }
 
 export class ShapeView extends ItemView<ShapeItem> {
-  private g = new Graphics();
+  private g = new VGraphics();
   constructor(item: ShapeItem) {
     super(item);
     this.root.addChild(this.g);
