@@ -13,6 +13,7 @@ import { MapPanel } from './ui/MapPanel';
 import { startAgentBridge } from './agent/host';
 import { closeDrawer, useIsMobile, useShell, useUi } from './store/uiState';
 import { useEditor } from './store/store';
+import { EmptyBoard, Toast } from './ui/CanvasOverlays';
 import { CommandMenu, ShortcutsSheet, useShellShortcuts } from './ui/CommandMenu';
 
 export function App() {
@@ -68,6 +69,8 @@ export function App() {
           <ArrowLabelEditor />
           <Toolbar />
           <MapPanel />
+          <EmptyBoard />
+          <Toast />
         </div>
         {showInspector && <Inspector />}
       </main>

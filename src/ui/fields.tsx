@@ -1,8 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 
-export function Row({ label, children }: { label: string; children: ReactNode }) {
+export function Row({ label, children, wide }: { label: string; children: ReactNode; wide?: boolean }) {
   return (
-    <label className="row">
+    <label className={`row ${wide ? 'wide' : ''}`}>
       <span className="row-label">{label}</span>
       <span className="row-control">{children}</span>
     </label>
@@ -121,6 +121,43 @@ export function Segmented<T extends string>({
           {o.icon ?? o.label}
         </button>
       ))}
+    </span>
+  );
+}
+
+/** Tags as removable chips with an inline field to add more (Enter or comma). */
+export function TagsField({ tags, onChange, placeholder = 'Add tag' }: { tags: string[]; onChange: (tags: string[]) => void; placeholder?: string }) {
+  const [draft, setDraft] = useState('');
+  const add = (raw: string) => {
+    const next = raw
+      .split(',')
+      .map((t) => t.trim())
+      .filter((t) => t && !tags.includes(t));
+    if (next.length) onChange([...tags, ...next]);
+    setDraft('');
+  };
+  return (
+    <span className="tags-field">
+      {tags.map((t) => (
+        <span className="tag-chip" key={t}>
+          {t}
+          <button type="button" aria-label={`Remove ${t}`} onClick={() => onChange(tags.filter((x) => x !== t))}>
+            ×
+          </button>
+        </span>
+      ))}
+      <input
+        value={draft}
+        placeholder={tags.length ? '' : placeholder}
+        onChange={(e) => (e.target.value.endsWith(',') ? add(e.target.value) : setDraft(e.target.value))}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            add(draft);
+          } else if (e.key === 'Backspace' && !draft && tags.length) onChange(tags.slice(0, -1));
+        }}
+        onBlur={() => draft && add(draft)}
+      />
     </span>
   );
 }

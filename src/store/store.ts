@@ -1,3 +1,4 @@
+import { showToast } from './toast';
 import { createStore, useStore } from 'zustand';
 import type { AssetMeta, Board, Camera, Id, Item } from '../model/types';
 import { createBoard, newId } from '../model/factory';
@@ -167,6 +168,7 @@ export const actions = {
     for (const id of del) delete map[id];
     commitBoard({ items: map, order: b.order.filter((id) => !del.has(id)) });
     set({ selection: get().selection.filter((id) => !del.has(id)), editingId: null });
+    showToast(del.size === 1 ? 'Deleted 1 item' : `Deleted ${del.size} items`, { label: 'Undo', run: () => actions.undo() });
   },
 
   reorder(ids: Id[], where: 'front' | 'back' | 'forward' | 'backward') {

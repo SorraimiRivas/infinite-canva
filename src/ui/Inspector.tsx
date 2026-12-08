@@ -1,4 +1,4 @@
-import { openShortcuts } from '../store/uiState';
+import { openShortcuts, toggleBoardPanel } from '../store/uiState';
 import type { ArrowItem, Item, PathItem, Source } from '../model/types';
 import { arrowFromEnds, autoHandles, pathFromWorld, pathNodesWorld, resamplePathNodes } from '../model/curves';
 import { deleteNode, editPath, setNodeKind } from '../canvas/tools';
@@ -37,7 +37,7 @@ import {
   X,
   Keyboard,
 } from '@phosphor-icons/react';
-import { ColorField, NumberField, Row, Section, Segmented, Toggle } from './fields';
+import { ColorField, NumberField, Row, Section, TagsField, Segmented, Toggle } from './fields';
 
 const TYPE_ICON: Record<Item['type'], Icon> = {
   image: ImageSquare,
@@ -51,10 +51,24 @@ const TYPE_ICON: Record<Item['type'], Icon> = {
   path: PenNib,
 };
 
+function CloseButton({ board }: { board?: boolean }) {
+  return (
+    <button
+      type="button"
+      className="btn icon"
+      title={board ? 'Close board details' : 'Deselect (Esc)'}
+      aria-label={board ? 'Close board details' : 'Deselect'}
+      onClick={() => (board ? toggleBoardPanel() : actions.select([]))}
+    >
+      <X size={14} />
+    </button>
+  );
+}
+
 function Badge({ icon: I, children }: { icon: Icon; children: React.ReactNode }) {
   return (
     <span className="type-badge">
-      <I size={18} weight="duotone" />
+      <I size={16} />
       {children}
     </span>
   );
@@ -100,7 +114,7 @@ function ItemPanel({ item }: { item: Item }) {
     <aside className="inspector">
       <header>
         <Badge icon={TYPE_ICON[item.type]}>{itemLabel(item)}</Badge>
-        <span className="muted mono small">{item.id}</span>
+        <CloseButton />
       </header>
 
       <Section title="Frame">
@@ -135,12 +149,12 @@ function ItemPanel({ item }: { item: Item }) {
                   }}
                 />
               </Row>
-              <Row label="Rotate">
+              <Row label="Rotate" wide>
                 <NumberField value={deg} suffix="°" onChange={(d) => set(item, 'rotation', { rotation: (d * Math.PI) / 180 })} />
               </Row>
             </>
           )}
-          <Row label="Opacity">
+          <Row label="Opacity" wide>
             <NumberField
               value={Math.round(item.opacity * 100)}
               min={0}
@@ -525,19 +539,7 @@ function StorySection({ item }: { item: Item }) {
         />
       </label>
       <Row label="Tags">
-        <input
-          className="field"
-          defaultValue={item.tags.join(', ')}
-          placeholder="mood, intro, color"
-          onBlur={(e) =>
-            set(item, 'tags', {
-              tags: e.target.value
-                .split(',')
-                .map((t) => t.trim())
-                .filter(Boolean),
-            })
-          }
-        />
+        <TagsField tags={item.tags} onChange={(tags) => set(item, 'tags', { tags })} />
       </Row>
       <div className="stack">
         <span className="row-label">Sources</span>
@@ -604,18 +606,20 @@ function TerritorySection({ items }: { items: Item[] }) {
       {!tids.length && <p className="muted small">Not in an area yet. Move it near other items, connect it with an arrow, or group it.</p>}
       {shared && (
         <>
-          <Row label="Name">
+          <div className="area-name-row">
+            <label className="swatch-input" style={{ background: shared.color }} title="Area colour">
+              <input type="color" value={shared.color} onChange={(e) => actions.updateTerritory(shared.id, { color: e.target.value })} />
+            </label>
             <input
               className="field"
               value={shared.name}
+              aria-label="Area name"
+              placeholder="Name this area"
               onChange={(e) => actions.updateTerritory(shared.id, { name: e.target.value })}
             />
-          </Row>
-          <Row label="Color">
-            <ColorField value={shared.color} onChange={(color) => actions.updateTerritory(shared.id, { color })} />
-          </Row>
+          </div>
           <textarea
-            className="field"
+            className="field-text"
             rows={3}
             placeholder="What happens in this part of the story? Agents read this too."
             value={shared.description}
@@ -626,7 +630,7 @@ function TerritorySection({ items }: { items: Item[] }) {
       <div className="btn-row">
         <button type="button" className="btn" title="Make a manual area from the selection" onClick={() => actions.createTerritory(ids)}>
           <Plus size={14} />
-          New area from selection
+          New area
         </button>
         {shared?.mode === 'auto' && (
           <button type="button" className="btn" title="Stop this area from following the layout" onClick={() => actions.pinTerritory(shared.id)}>
@@ -637,7 +641,7 @@ function TerritorySection({ items }: { items: Item[] }) {
         {inManual && (
           <button type="button" className="btn" onClick={() => actions.removeFromTerritories(ids)}>
             <X size={14} />
-            Remove from area
+            Remove
           </button>
         )}
       </div>
@@ -709,6 +713,7 @@ function MultiPanel({ items }: { items: Item[] }) {
     <aside className="inspector">
       <header>
         <Badge icon={Stack}>{items.length} selected</Badge>
+        <CloseButton />
       </header>
       <p className="muted small pad">
         {Object.entries(counts)
@@ -725,16 +730,15 @@ function MultiPanel({ items }: { items: Item[] }) {
             onChange={(o) => actions.updateItems(ids, { opacity: o / 100 }, { coalesce: `multi:opacity:${ids.join()}` })}
           />
         </Row>
-        <Row label="Add tag">
-          <input
-            className="field"
-            placeholder="type and press Enter"
-            onKeyDown={(e) => {
-              const t = e.currentTarget.value.trim();
-              if (e.key === 'Enter' && t) {
-                actions.updateItems(ids, (it) => ({ tags: it.tags.includes(t) ? it.tags : [...it.tags, t] }));
-                e.currentTarget.value = '';
-              }
+        <Row label="Tags">
+          <TagsField
+            tags={[...new Set(items.flatMap((i) => i.tags))].filter((t) => items.every((i) => i.tags.includes(t)))}
+            placeholder="Add to all"
+            onChange={(next) => {
+              const shared = [...new Set(items.flatMap((i) => i.tags))].filter((t) => items.every((i) => i.tags.includes(t)));
+              const removed = shared.filter((t) => !next.includes(t));
+              const added = next.filter((t) => !shared.includes(t));
+              actions.updateItems(ids, (it) => ({ tags: [...it.tags.filter((t) => !removed.includes(t)), ...added.filter((t) => !it.tags.includes(t))] }));
             }}
           />
         </Row>
@@ -752,6 +756,7 @@ function BoardPanel() {
     <aside className="inspector">
       <header>
         <Badge icon={MapTrifold}>Board</Badge>
+        <CloseButton board />
       </header>
       <Section title="Board">
         <Row label="Name">

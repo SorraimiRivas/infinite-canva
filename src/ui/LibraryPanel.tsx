@@ -34,7 +34,7 @@ export function LibraryPanel() {
     <aside className="library">
       <section className="lib-section">
         <h3>Components</h3>
-        <div className="component-grid">
+        <div className="component-row">
           {COMPONENTS.map((c) => (
             <button
               key={c.id}
@@ -42,14 +42,14 @@ export function LibraryPanel() {
               className="component"
               draggable
               title={`${c.label}: click to add, or drag onto the canvas`}
+              aria-label={c.label}
               onDragStart={(e) => {
                 e.dataTransfer.setData(componentDragType, c.id);
                 e.dataTransfer.effectAllowed = 'copy';
               }}
               onClick={() => placeComponent(c.id)}
             >
-              <c.icon size={22} weight="regular" />
-              <span>{c.label}</span>
+              <c.icon size={18} weight="regular" />
             </button>
           ))}
         </div>
