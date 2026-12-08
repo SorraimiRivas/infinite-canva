@@ -324,7 +324,10 @@ export class Interaction {
     const g = this.gesture;
 
     if (this.tg) {
-      this.tg.move(p, e);
+      // Fast pen/mouse movement batches several samples into one event; keep them all.
+      const coalesced = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [];
+      const samples = coalesced.map((ce) => ({ p: this.world(ce), e: ce }));
+      this.tg.move(p, e, samples);
       this.requestOverlay();
       return;
     }

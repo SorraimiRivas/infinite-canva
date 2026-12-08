@@ -31,7 +31,8 @@ import { actions, checkpoint, editor } from '../store/store';
 import { toolPrefs } from '../store/toolPrefs';
 
 export interface ToolGesture {
-  move(p: Vec2, e: PointerEvent): void;
+  /** `samples` holds every pointer position the browser coalesced into this event, in world space. */
+  move(p: Vec2, e: PointerEvent, samples?: { p: Vec2; e: PointerEvent }[]): void;
   up(p: Vec2, e: PointerEvent): void;
 }
 
@@ -312,14 +313,29 @@ export function startStroke(p: Vec2, e: PointerEvent): ToolGesture {
   };
   stroke = build();
   actions.addItems([stroke], { select: false });
+  // Commit to the store at most once per frame; input can arrive much faster.
+  let frame = 0;
+  const flush = () => {
+    if (frame) cancelAnimationFrame(frame);
+    frame = 0;
+    actions.updateItems([stroke.id], build(), { history: false });
+  };
+  const add = (q: Vec2, ev: PointerEvent) => {
+    const last = world[world.length - 1];
+    if (Math.hypot(q.x - last[0], q.y - last[1]) * zoom() < 1.5) return false;
+    world.push([q.x, q.y, pressure(ev)]);
+    return true;
+  };
   return {
-    move(q, ev) {
-      const last = world[world.length - 1];
-      if (Math.hypot(q.x - last[0], q.y - last[1]) * zoom() < 1.5) return;
-      world.push([q.x, q.y, pressure(ev)]);
-      actions.updateItems([stroke.id], build(), { history: false });
+    move(q, ev, samples) {
+      let added = false;
+      for (const s of samples?.length ? samples : [{ p: q, e: ev }]) added = add(s.p, s.e) || added;
+      if (added && !frame) frame = requestAnimationFrame(flush);
     },
-    up() {},
+    up(q, ev) {
+      add(q, ev);
+      flush();
+    },
   };
 }
 
