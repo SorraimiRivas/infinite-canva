@@ -23,7 +23,8 @@ The TypeScript source of truth is [`src/model/types.ts`](../src/model/types.ts).
 | `id`, `name` | board identity |
 | `items` | map of item id to item |
 | `order` | draw order, bottom to top |
-| `territories` | map of territory id to territory (step 3) |
+| `territories` | map of territory id to territory (see below) |
+| `grouping` | optional `{ auto, gap }`: whether auto territories are formed and how close (world units) items must be; defaults `{ auto: true, gap: 160 }` |
 | `assets` | map of asset id (SHA-256 of the bytes) to `{ mime, size, name, width, height }` |
 | `camera` | last view `{ x, y, zoom }`; `x, y` is the world point at the top-left of the screen |
 
@@ -40,7 +41,7 @@ Every item also carries the fields agents search:
 | `description` | what the item means in the story or flow |
 | `tags` | free tags |
 | `sources` | `[{ id, url, label, kind: link \| video \| image \| doc \| other, note }]` where the reference came from |
-| `territoryIds` | manual territory membership |
+| `territoryIds` | territories this item belongs to (derived from each territory's `memberIds`) |
 
 Item types:
 
@@ -66,14 +67,27 @@ An arrow end bound to an item stores that item's id and an anchor in 0..1
 frame coordinates, so the arrow follows the item when it moves. Arrows are how
 the story flow is read: `start.itemId` comes before `end.itemId`.
 
-## Territories (step 3)
+## Territories
 
 ```ts
 { id, name, color, mode: 'auto' | 'manual', memberIds, description }
 ```
 
-`auto` territories are recomputed from proximity and arrows; `manual` ones
-keep their member list.
+A territory is a colored region on the board map: a named part of the story.
+
+- `auto` territories follow the layout. Items (not arrows) whose bounding
+  boxes are within `grouping.gap` of each other, or that an arrow connects,
+  form one territory when there are at least two of them. They are recomputed
+  whenever items change; a territory keeps its id, name, color and
+  description while it still shares most members with the new grouping.
+- `manual` territories keep their `memberIds` as given. Their items are left
+  out of auto grouping. Pinning an auto territory turns it manual.
+- `description` is free text about that part of the story, for people and
+  agents.
+
+`memberIds` is the source of truth; items' `territoryIds` mirror it. The
+region drawn on the canvas is derived (a soft outline around the members) and
+is not stored.
 
 ## Assets (the library)
 

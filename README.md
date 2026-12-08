@@ -26,6 +26,11 @@ npm run build    # type check + production build in dist/
   or drag onto the canvas, and the asset library. The library holds every
   file on the board, placed or not (an agent can gather images there for
   you), with search and grouping by status, type, source or territory.
+- Territories: items placed near each other, or connected by arrows, form
+  colored map areas that show as you zoom out and fade as you zoom in. Name,
+  recolor and describe an area in the inspector, or make a manual area from a
+  selection. The Map panel (bottom right) has a minimap and a legend: click an
+  area to fly there.
 - Text notes: double-click empty space, or the T tool. Edit in place.
 - Link cards: paste a URL, drop a link, or use the link button in the bottom dock.
 - Select (click, Shift-click, drag a box), move, resize from any handle,

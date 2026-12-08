@@ -1,4 +1,5 @@
-import { Application, Container, Graphics } from 'pixi.js';
+import { Application, Container, Graphics, Text } from 'pixi.js';
+import { groupingOf, territoryShape } from '../model/territories';
 import type { Board, Camera, Id, Item, PathItem, Vec2 } from '../model/types';
 import { add, pathNodesWorld, pathPolyline } from '../model/curves';
 import { arrowMidHandle } from './tools';
@@ -31,6 +32,11 @@ export class Renderer {
   items = new Container();
   overlay = new Graphics();
   views = new Map<Id, ItemView>();
+  /** Territory fills sit under items; their names float above. */
+  regions = new Container();
+  labels = new Container();
+  private regionViews = new Map<Id, { g: Graphics; label: Text; key: string }>();
+  private hoverTerritoryId: Id | null = null;
   camera: Camera = { x: 0, y: 0, zoom: 1 };
   private lastBoard: Board | null = null;
   private textResTimer: number | undefined;
@@ -46,7 +52,7 @@ export class Renderer {
       preference: 'webgl',
     });
     host.appendChild(this.app.canvas);
-    this.world.addChild(this.items);
+    this.world.addChild(this.regions, this.items, this.labels);
     this.app.stage.addChild(this.world, this.overlay);
   }
 
@@ -64,6 +70,8 @@ export class Renderer {
   sync(board: Board) {
     const prev = this.lastBoard;
     this.lastBoard = board;
+    if (!prev || prev.territories !== board.territories || prev.items !== board.items || prev.grouping !== board.grouping)
+      this.syncTerritories(board);
     if (prev && prev.items === board.items && prev.order === board.order) return;
     // Remove deleted
     for (const [id, v] of this.views) {
@@ -103,6 +111,66 @@ export class Renderer {
     }
   }
 
+  setHoverTerritory(id: Id | null) {
+    if (this.hoverTerritoryId === id) return;
+    this.hoverTerritoryId = id;
+    this.updateTerritoryFade();
+  }
+
+  private syncTerritories(board: Board) {
+    const { gap } = groupingOf(board);
+    const z = this.camera.zoom;
+    const seen = new Set<Id>();
+    for (const t of Object.values(board.territories)) {
+      const shape = territoryShape(t, board.items, gap);
+      if (!shape) continue;
+      seen.add(t.id);
+      let v = this.regionViews.get(t.id);
+      if (!v) {
+        const label = new Text({
+          text: '',
+          anchor: 0.5,
+          resolution: this.app.renderer.resolution * 2,
+          style: { fontFamily: 'Inter, system-ui, sans-serif', fontSize: 15, fontWeight: '700', letterSpacing: 0.4, stroke: { color: 0xffffff, width: 4, join: 'round' } },
+        });
+        v = { g: new Graphics(), label, key: '' };
+        this.regions.addChild(v.g);
+        this.labels.addChild(label);
+        this.regionViews.set(t.id, v);
+      }
+      const key = `${shape.key}|${t.color}|${Math.round(z * 100)}`;
+      if (v.key !== key) {
+        v.key = key;
+        drawRegion(v.g, shape.loops, t.color, z);
+      }
+      v.label.text = t.name || 'Untitled';
+      v.label.style.fill = shade(t.color, 0.45);
+      v.label.position.set(shape.labelAt.x, shape.labelAt.y);
+      v.label.scale.set(1 / z);
+    }
+    for (const [id, v] of this.regionViews) {
+      if (seen.has(id)) continue;
+      v.g.destroy();
+      v.label.destroy();
+      this.regionViews.delete(id);
+    }
+    this.updateTerritoryFade();
+  }
+
+  /** Territories show when zoomed out and fade away as you zoom in. */
+  private updateTerritoryFade() {
+    const z = this.camera.zoom;
+    const t = Math.min(1, Math.max(0, (1.1 - z) / (1.1 - 0.45)));
+    const vis = t * t * (3 - 2 * t);
+    for (const [id, v] of this.regionViews) {
+      const a = id === this.hoverTerritoryId ? 1 : vis;
+      v.g.alpha = a;
+      v.label.alpha = a;
+      v.label.visible = v.g.visible = a > 0.01;
+      v.label.scale.set(1 / z);
+    }
+  }
+
   setEditing(id: Id | null) {
     if (this.editingId === id) return;
     if (this.editingId) this.views.get(this.editingId)?.setEditing(false);
@@ -116,6 +184,7 @@ export class Renderer {
     this.world.scale.set(cam.zoom);
     this.world.position.set(-cam.x * cam.zoom, -cam.y * cam.zoom);
     if (zoomChanged) {
+      this.updateTerritoryFade();
       clearTimeout(this.textResTimer);
       this.textResTimer = window.setTimeout(() => {
         const r = this.textResolution();
@@ -124,6 +193,8 @@ export class Renderer {
           v.setTextResolution(r);
           v.setDetail(k);
         }
+        // Region borders keep a constant on-screen width.
+        if (this.lastBoard) this.syncTerritories(this.lastBoard);
       }, 200);
     }
   }
@@ -272,6 +343,21 @@ export class Renderer {
       g.fill(i === sel ? ACCENT : 0xffffff).stroke({ width: 1.5, color: ACCENT });
     });
   }
+}
+
+function drawRegion(g: Graphics, loops: Vec2[][], color: string, zoom: number) {
+  g.clear();
+  for (const loop of loops) {
+    g.poly(loop.flatMap((p) => [p.x, p.y]), true).fill({ color, alpha: 0.2 });
+    g.stroke({ width: 2 / zoom, color, alpha: 0.85, join: 'round' });
+  }
+}
+
+/** Mix a hex color toward black by `amount`. */
+function shade(hex: string, amount: number) {
+  const n = parseInt(hex.slice(1), 16);
+  const f = (c: number) => Math.round(c * (1 - amount));
+  return (f((n >> 16) & 255) << 16) | (f((n >> 8) & 255) << 8) | f(n & 255);
 }
 
 export const CORNERS: [number, number][] = [

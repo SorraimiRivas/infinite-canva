@@ -248,6 +248,8 @@ export interface Board {
   /** Draw order, bottom to top. */
   order: Id[];
   territories: Record<Id, Territory>;
+  /** How auto territories are formed. Missing means the defaults (auto on, gap 160). */
+  grouping?: { auto: boolean; gap: number };
   assets: Record<Id, AssetMeta>;
   camera: Camera;
 }

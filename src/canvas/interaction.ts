@@ -226,6 +226,7 @@ export class Interaction {
   // ---------- pointer ----------
 
   private onPointerDown = (e: PointerEvent) => {
+    cancelAnimationFrame(this.flight);
     const el = this.r.canvas;
     el.setPointerCapture(e.pointerId);
     const s = this.state();
@@ -522,6 +523,7 @@ export class Interaction {
 
   private onWheel = (e: WheelEvent) => {
     e.preventDefault();
+    cancelAnimationFrame(this.flight);
     const screen = this.local(e);
     // Pinch on trackpads arrives as ctrl+wheel.
     if (e.ctrlKey || e.metaKey) {
@@ -709,6 +711,45 @@ export class Interaction {
   private centerScreen(): Vec2 {
     const b = this.r.canvas.getBoundingClientRect();
     return { x: b.width / 2, y: b.height / 2 };
+  }
+
+  private flight = 0;
+
+  cancelFlight() {
+    cancelAnimationFrame(this.flight);
+  }
+
+  /** Glide the camera to show `r` (world units), easing zoom in log space. */
+  flyTo(r: Rect, opts: { pad?: number; maxZoom?: number; ms?: number } = {}) {
+    const vb = this.r.canvas.getBoundingClientRect();
+    const pad = opts.pad ?? 80;
+    const zoom = Math.min(
+      MAX_ZOOM,
+      Math.max(MIN_ZOOM, Math.min((vb.width - pad * 2) / Math.max(r.w, 1), (vb.height - pad * 2) / Math.max(r.h, 1), opts.maxZoom ?? 2)),
+    );
+    this.flyToCenter({ x: r.x + r.w / 2, y: r.y + r.h / 2 }, zoom, opts.ms);
+  }
+
+  /** Glide so that world point `c` is centered at `zoom`. */
+  flyToCenter(c: Vec2, zoom: number, ms = 450) {
+    cancelAnimationFrame(this.flight);
+    const vb = this.r.canvas.getBoundingClientRect();
+    const from = this.state().camera;
+    const fc = { x: from.x + vb.width / 2 / from.zoom, y: from.y + vb.height / 2 / from.zoom };
+    const z0 = Math.log(from.zoom);
+    const z1 = Math.log(zoom);
+    const t0 = performance.now();
+    const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+    const step = (now: number) => {
+      const t = Math.min(1, (now - t0) / ms);
+      const k = ease(t);
+      const z = Math.exp(z0 + (z1 - z0) * k);
+      const cx = fc.x + (c.x - fc.x) * k;
+      const cy = fc.y + (c.y - fc.y) * k;
+      actions.setCamera({ zoom: z, x: cx - vb.width / 2 / z, y: cy - vb.height / 2 / z });
+      if (t < 1) this.flight = requestAnimationFrame(step);
+    };
+    this.flight = requestAnimationFrame(step);
   }
 
   /** Fit all items (or the selection) in view. */

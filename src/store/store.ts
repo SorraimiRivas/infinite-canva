@@ -1,7 +1,9 @@
 import { createStore, useStore } from 'zustand';
 import type { AssetMeta, Board, Camera, Id, Item } from '../model/types';
-import { createBoard } from '../model/factory';
+import { createBoard, newId } from '../model/factory';
 import { syncArrows } from '../model/curves';
+import type { Territory } from '../model/types';
+import { computeTerritories, membershipPatches, nextTerritoryColor, territoriesEqual } from '../model/territories';
 
 export type Tool = 'select' | 'hand' | 'text' | 'arrow' | 'draw' | 'pen';
 
@@ -183,6 +185,95 @@ export const actions = {
         if (sel.has(order[i]) && !sel.has(order[i - 1])) [order[i], order[i - 1]] = [order[i - 1], order[i]];
     }
     commitBoard({ order });
+  },
+
+  /**
+   * Recompute auto territories and item membership. Not an undo step: it
+   * follows from the layout. Runs after item changes (debounced) and after
+   * manual territory edits.
+   */
+  applyTerritories() {
+    const b = get().board;
+    const territories = computeTerritories(b);
+    const patches = membershipPatches(b, territories);
+    if (territoriesEqual(territories, b.territories) && !patches.size) return;
+    const patch: Partial<Board> = { territories };
+    if (patches.size) {
+      const items = { ...b.items };
+      for (const [id, territoryIds] of patches) items[id] = { ...items[id], territoryIds } as Item;
+      patch.items = items;
+    }
+    commitBoard(patch);
+  },
+
+  setGrouping(grouping: Partial<NonNullable<Board['grouping']>>) {
+    const b = get().board;
+    commitBoard({ grouping: { auto: true, gap: 160, ...b.grouping, ...grouping } });
+    actions.applyTerritories();
+  },
+
+  /** Make a manual territory from items. They leave any other manual territory. */
+  createTerritory(ids: Id[], name = '') {
+    const b = get().board;
+    const members = ids.filter((id) => b.items[id] && b.items[id].type !== 'arrow');
+    if (!members.length) return null;
+    checkpoint();
+    const set = new Set(members);
+    const territories: Record<Id, Territory> = {};
+    for (const t of Object.values(b.territories))
+      territories[t.id] = t.mode === 'manual' ? { ...t, memberIds: t.memberIds.filter((id) => !set.has(id)) } : t;
+    const n = Object.values(b.territories).filter((t) => t.mode === 'manual').length + 1;
+    const t: Territory = {
+      id: newId(),
+      name: name || `Group ${n}`,
+      color: nextTerritoryColor(Object.values(b.territories)),
+      mode: 'manual',
+      memberIds: members,
+      description: '',
+    };
+    territories[t.id] = t;
+    commitBoard({ territories });
+    actions.applyTerritories();
+    return t.id;
+  },
+
+  updateTerritory(id: Id, patch: Partial<Pick<Territory, 'name' | 'color' | 'description'>>, coalesce?: string) {
+    const t = get().board.territories[id];
+    if (!t) return;
+    checkpoint(coalesce ?? `territory:${id}:${Object.keys(patch).join()}`);
+    commitBoard({ territories: { ...get().board.territories, [id]: { ...t, ...patch } } });
+  },
+
+  /** Take items out of manual territories. Auto grouping may pick them up again. */
+  removeFromTerritories(ids: Id[]) {
+    const b = get().board;
+    const set = new Set(ids);
+    if (!Object.values(b.territories).some((t) => t.mode === 'manual' && t.memberIds.some((id) => set.has(id)))) return;
+    checkpoint();
+    const territories: Record<Id, Territory> = {};
+    for (const t of Object.values(b.territories))
+      territories[t.id] = t.mode === 'manual' ? { ...t, memberIds: t.memberIds.filter((id) => !set.has(id)) } : t;
+    commitBoard({ territories });
+    actions.applyTerritories();
+  },
+
+  /** Turn an auto territory into a manual one so it no longer follows the layout. */
+  pinTerritory(id: Id) {
+    const t = get().board.territories[id];
+    if (!t || t.mode === 'manual') return;
+    checkpoint();
+    commitBoard({ territories: { ...get().board.territories, [id]: { ...t, mode: 'manual' } } });
+    actions.applyTerritories();
+  },
+
+  deleteTerritory(id: Id) {
+    const b = get().board;
+    if (!b.territories[id]) return;
+    checkpoint();
+    const territories = { ...b.territories };
+    delete territories[id];
+    commitBoard({ territories });
+    actions.applyTerritories();
   },
 
   renameBoard(name: string) {

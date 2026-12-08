@@ -26,7 +26,7 @@ const COMPONENTS: { id: ComponentId; label: string; icon: Icon }[] = [
 ];
 
 type GroupBy = 'status' | 'territory' | 'type' | 'source';
-const GROUP_LABEL: Record<GroupBy, string> = { status: 'Status', territory: 'Territory', type: 'Type', source: 'Source' };
+const GROUP_LABEL: Record<GroupBy, string> = { status: 'Status', territory: 'Area', type: 'Type', source: 'Source' };
 
 /** Left panel: prebuilt components and the board's asset library. */
 export function LibraryPanel() {
@@ -299,7 +299,7 @@ function groupAssets(assets: AssetMeta[], by: GroupBy, board: Board, usage: Map<
     case 'territory': {
       const terr = Object.values(board.territories);
       const groups = bucket(
-        [...terr.map((t) => ({ key: t.id, label: t.name || 'Untitled territory', color: t.color })), { key: '_none', label: 'No territory' }],
+        [...terr.map((t) => ({ key: t.id, label: t.name || 'Untitled area', color: t.color })), { key: '_none', label: 'No area' }],
         (a) => {
           const ids = new Set(a.territoryIds ?? []);
           for (const itemId of usage.get(a.id) ?? []) for (const t of board.items[itemId]?.territoryIds ?? []) ids.add(t);
@@ -307,7 +307,6 @@ function groupAssets(assets: AssetMeta[], by: GroupBy, board: Board, usage: Map<
           return ids.size ? [...ids] : ['_none'];
         },
       );
-      if (!terr.length && groups[0]) groups[0].note = 'Territories arrive in step 3. Assets will sort into them automatically.';
       return groups;
     }
   }
