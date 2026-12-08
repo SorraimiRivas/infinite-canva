@@ -4,6 +4,7 @@ import { fitSize } from '../model/geometry';
 import { ingestFile } from '../persist/db';
 import { actions, editor } from '../store/store';
 import { LINK_CARD, measureTextHeight } from './textStyle';
+import { MEDIA_SIZES, textStyleFromPrefs, toolPrefs } from '../store/toolPrefs';
 
 const viewport = { w: window.innerWidth, h: window.innerHeight };
 export function setViewportSize(w: number, h: number) {
@@ -27,7 +28,7 @@ export async function insertFiles(files: File[], at: Vec2 = viewportCenter()) {
   const media = files.filter((f) => /^(image|video)\//.test(f.type));
   if (!media.length) return;
   const zoom = editor.getState().camera.zoom;
-  const maxSide = Math.max(160, Math.min(1200, 420 / zoom));
+  const maxSide = Math.max(120, Math.min(2400, MEDIA_SIZES[toolPrefs.getState().mediaSize].px / zoom));
   const metas = await Promise.all(media.map((f) => ingestFile(f)));
   actions.addAssets(metas);
   const sizes = metas.map((m) => fitSize(m.width ?? 400, m.height ?? 300, maxSide));
@@ -54,8 +55,9 @@ export function insertLink(rawUrl: string, title = '', at: Vec2 = viewportCenter
 }
 
 export function insertText(text: string, at: Vec2, opts: { edit?: boolean; centered?: boolean } = {}) {
-  const w = 260;
-  const item = createText({ x: at.x, y: at.y, w, h: 60 }, text);
+  const style = textStyleFromPrefs();
+  const w = Math.round(Math.max(160, style.fontSize * 13));
+  const item = { ...createText({ x: at.x, y: at.y, w, h: 60 }, text), ...style };
   item.h = measureTextHeight(item);
   if (opts.centered) {
     item.x -= w / 2;

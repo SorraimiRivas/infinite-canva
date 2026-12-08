@@ -182,6 +182,8 @@ export class Interaction {
     if (e.button !== 0) return;
 
     if (s.tool === 'text') {
+      // Keep the browser from moving focus off the new note's editor on mousedown.
+      e.preventDefault();
       insertText('', p, { edit: true });
       actions.setTool('select');
       return;

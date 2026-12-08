@@ -1,0 +1,63 @@
+import { createStore, useStore } from 'zustand';
+import type { TextItem } from '../model/types';
+
+/** Options chosen in the dock's tool popups. Applied to newly created items. */
+export interface ToolPrefs {
+  textPreset: TextPresetId;
+  textSize: number;
+  textColor: string | null; // null = preset's own color
+  mediaSize: MediaSizeId;
+}
+
+export type TextPresetId = 'sticky' | 'plain' | 'card' | 'dark';
+export type MediaSizeId = 'small' | 'medium' | 'large';
+
+export const TEXT_PRESETS: Record<
+  TextPresetId,
+  { label: string } & Pick<TextItem, 'fill' | 'color' | 'padding' | 'radius'>
+> = {
+  sticky: { label: 'Sticky note', fill: '#fff6c9', color: '#1f1d1a', padding: 14, radius: 6 },
+  plain: { label: 'Plain text', fill: 'transparent', color: '#1f1d1a', padding: 4, radius: 0 },
+  card: { label: 'Card', fill: '#ffffff', color: '#1f1d1a', padding: 16, radius: 10 },
+  dark: { label: 'Dark card', fill: '#1f1d1a', color: '#f4f2ee', padding: 16, radius: 10 },
+};
+
+export const TEXT_SIZES = [
+  { label: 'S', value: 14 },
+  { label: 'M', value: 20 },
+  { label: 'L', value: 32 },
+  { label: 'XL', value: 56 },
+];
+
+export const TEXT_COLORS = ['#1f1d1a', '#5b5750', '#c8412f', '#e0812b', '#2f8f5b', '#3a6ee8', '#7a4fd6', '#ffffff'];
+
+/** Longest side of newly added media, in screen px at the current zoom. */
+export const MEDIA_SIZES: Record<MediaSizeId, { label: string; px: number }> = {
+  small: { label: 'Small', px: 240 },
+  medium: { label: 'Medium', px: 420 },
+  large: { label: 'Large', px: 720 },
+};
+
+const KEY = 'ics:toolPrefs';
+const defaults: ToolPrefs = { textPreset: 'sticky', textSize: 20, textColor: null, mediaSize: 'medium' };
+
+function load(): ToolPrefs {
+  try {
+    return { ...defaults, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') };
+  } catch {
+    return defaults;
+  }
+}
+
+export const toolPrefs = createStore<ToolPrefs>(load);
+toolPrefs.subscribe((s) => localStorage.setItem(KEY, JSON.stringify(s)));
+
+export const useToolPrefs = <T>(sel: (s: ToolPrefs) => T) => useStore(toolPrefs, sel);
+export const setToolPrefs = (p: Partial<ToolPrefs>) => toolPrefs.setState(p);
+
+/** Style fields for a new text note from the current text tool options. */
+export function textStyleFromPrefs(): Pick<TextItem, 'fill' | 'color' | 'padding' | 'radius' | 'fontSize'> {
+  const s = toolPrefs.getState();
+  const p = TEXT_PRESETS[s.textPreset];
+  return { fill: p.fill, color: s.textColor ?? p.color, padding: p.padding, radius: p.radius, fontSize: s.textSize };
+}
