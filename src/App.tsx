@@ -10,6 +10,7 @@ import { loadLastBoard } from './persist/db';
 import { startAutosave } from './persist/autosave';
 import { startTerritoryWatcher } from './store/territoryWatcher';
 import { MapPanel } from './ui/MapPanel';
+import { startAgentBridge } from './agent/host';
 
 export function App() {
   const [ready, setReady] = useState(false);
@@ -18,17 +19,20 @@ export function App() {
   useEffect(() => {
     let stop: (() => void) | undefined;
     let stopTerritories: (() => void) | undefined;
+    let stopBridge: (() => void) | undefined;
     loadLastBoard()
       .then((b) => b && actions.loadBoard(b))
       .catch((e) => console.error('Could not load board', e))
       .finally(() => {
         stop = startAutosave(setSaveStatus);
         stopTerritories = startTerritoryWatcher();
+        stopBridge = startAgentBridge();
         setReady(true);
       });
     return () => {
       stop?.();
       stopTerritories?.();
+      stopBridge?.();
     };
   }, []);
 

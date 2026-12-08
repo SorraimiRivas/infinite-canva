@@ -276,6 +276,14 @@ export const actions = {
     actions.applyTerritories();
   },
 
+  /** Take a board changed by an agent (MCP). One undo step, selection kept where items still exist. */
+  applyAgentBoard(next: Board) {
+    checkpoint();
+    const { items, order, territories, assets, name, grouping } = next;
+    commitBoard({ items, order, territories, assets, name, grouping });
+    set({ selection: get().selection.filter((id) => items[id]) });
+  },
+
   renameBoard(name: string) {
     commitBoard({ name });
   },

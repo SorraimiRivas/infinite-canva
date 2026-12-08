@@ -77,9 +77,19 @@ npm run build    # type check + production build in dist/
   symmetric).
 - Tool options (width, color, style) live in each tool's popup in the dock.
 
+## Step 4: agent access
+
+Any MCP-capable agent can read, search, look at and build the board while
+the app is open: `npm run build:mcp`, add `node mcp/dist/server.mjs` to your
+agent's MCP config, open the app, and the top bar shows **Agent connected**.
+Agent changes are normal undo steps. See [docs/agents.md](docs/agents.md) for
+client setup, the tool list and file mode, and
+[skills/infinite-canvas-story/SKILL.md](skills/infinite-canvas-story/SKILL.md)
+for the Agent Skill.
+
 ## Roadmap
 
-1. **Foundation canvas** (this step).
+1. Foundation canvas.
 2. Drawing and story tools: arrows that snap node to node, freehand strokes,
    pen-tool paths with corner / curve points, all editable in the inspector.
 3. Territories and navigation: grouping by proximity or manual reference,
@@ -93,5 +103,8 @@ npm run build    # type check + production build in dist/
 - `src/store/` editor state with undo history (zustand)
 - `src/canvas/` Pixi renderer, item views, pointer/keyboard interaction
 - `src/ui/` toolbar, inspector, top bar
+- `src/agent/` agent operations shared by the app and the MCP server, bridge host
+- `mcp/` MCP server (stdio + localhost bridge to the app)
+- `skills/` Agent Skill for any compatible agent
 - `src/persist/` IndexedDB, autosave, board file import/export
 - `docs/board-format.md` the board file format for agents and tools
