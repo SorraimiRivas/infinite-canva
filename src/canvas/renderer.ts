@@ -2,6 +2,7 @@ import { Application, Container, Graphics } from 'pixi.js';
 import type { Board, Camera, Id, Item, Vec2 } from '../model/types';
 import { aabb, corners, unionRects, type Rect } from '../model/geometry';
 import { createView, type ItemView } from './views';
+import { arrowEnds } from '../model/factory';
 
 export const HANDLE = 8; // screen px
 export const ROTATE_OFFSET = 24; // screen px above the top edge
@@ -130,6 +131,13 @@ export class Renderer {
     const g = this.overlay.clear();
     const toS = (p: Vec2) => this.worldToScreen(p);
     const outline = (it: Item, width: number, alpha: number) => {
+      if (it.type === 'arrow') {
+        const { a, b } = arrowEnds(it);
+        const sa = toS(a);
+        const sb = toS(b);
+        g.moveTo(sa.x, sa.y).lineTo(sb.x, sb.y).stroke({ width: width + 2, color: ACCENT, alpha: alpha * 0.5 });
+        return;
+      }
       const c = corners(it).map(toS);
       g.poly(c.flatMap((p) => [p.x, p.y]), true).stroke({ width, color: ACCENT, alpha });
     };
@@ -143,7 +151,12 @@ export class Renderer {
     if (s.selection.length === 1) {
       const it = s.selection[0];
       outline(it, 1.5, 1);
-      if (s.showHandles && !it.locked && s.editingId !== it.id) {
+      if (it.type === 'arrow') {
+        if (s.showHandles && !it.locked) {
+          const { a, b } = arrowEnds(it);
+          for (const p of [toS(a), toS(b)]) g.circle(p.x, p.y, HANDLE / 2 + 1).fill(0xffffff).stroke({ width: 1.5, color: ACCENT });
+        }
+      } else if (s.showHandles && !it.locked && s.editingId !== it.id) {
         for (const h of handlePositions(it)) {
           const p = toS(h.world);
           g.rect(p.x - HANDLE / 2, p.y - HANDLE / 2, HANDLE, HANDLE).fill(0xffffff).stroke({ width: 1.5, color: ACCENT });

@@ -17,9 +17,11 @@ async function dataUrlToBlob(url: string): Promise<Blob> {
 /** Build a self-contained board file: the board JSON with every asset inlined. */
 export async function exportBoardFile(board: Board): Promise<BoardFile> {
   const assetData: BoardFile['assetData'] = {};
-  const used = new Set(
-    Object.values(board.items).flatMap((it) => ('assetId' in it ? [it.assetId] : [])),
-  );
+  // Every library asset is kept, placed on the canvas or not.
+  const used = new Set([
+    ...Object.keys(board.assets),
+    ...Object.values(board.items).flatMap((it) => ('assetId' in it ? [it.assetId] : [])),
+  ]);
   for (const id of used) {
     const blob = await getAsset(id);
     if (blob) assetData[id] = await blobToDataUrl(blob);

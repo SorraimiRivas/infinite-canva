@@ -1,5 +1,5 @@
 import type { Item, Source } from '../model/types';
-import { createSource, domainOf, guessSourceKind, newId, normalizeUrl } from '../model/factory';
+import { arrowEnds, arrowWithEnds, createSource, domainOf, guessSourceKind, newId, normalizeUrl } from '../model/factory';
 import { measureTextHeight } from '../canvas/textStyle';
 import { actions, editor, useEditor } from '../store/store';
 import { canvasApi } from '../canvas/CanvasView';
@@ -12,6 +12,7 @@ import {
   LinkSimple,
   PenNib,
   Scribble,
+  Shapes,
   Stack,
   TextT,
   type Icon,
@@ -37,6 +38,7 @@ const TYPE_ICON: Record<Item['type'], Icon> = {
   video: FilmStrip,
   text: TextT,
   link: LinkSimple,
+  shape: Shapes,
   arrow: ArrowUpRight,
   stroke: Scribble,
   path: PenNib,
@@ -57,6 +59,7 @@ const TYPE_LABEL: Record<Item['type'], string> = {
   video: 'Video',
   text: 'Text note',
   link: 'Link card',
+  shape: 'Shape',
   arrow: 'Arrow',
   stroke: 'Stroke',
   path: 'Pen path',
@@ -73,6 +76,12 @@ export function Inspector() {
   return <ItemPanel key={sel[0].id} item={sel[0]} />;
 }
 
+function itemLabel(item: Item) {
+  if (item.type === 'arrow') return item.startHead === 'none' && item.endHead === 'none' ? 'Line' : 'Arrow';
+  if (item.type === 'shape') return item.shape === 'ellipse' ? 'Ellipse' : 'Rectangle';
+  return TYPE_LABEL[item.type];
+}
+
 function set(item: Item, field: string, patch: Partial<Item>) {
   actions.updateItems([item.id], patch, { coalesce: `${item.id}:${field}` });
 }
@@ -83,7 +92,7 @@ function ItemPanel({ item }: { item: Item }) {
   return (
     <aside className="inspector">
       <header>
-        <Badge icon={TYPE_ICON[item.type]}>{TYPE_LABEL[item.type]}</Badge>
+        <Badge icon={TYPE_ICON[item.type]}>{itemLabel(item)}</Badge>
         <span className="muted mono small">{item.id}</span>
       </header>
 
@@ -103,7 +112,7 @@ function ItemPanel({ item }: { item: Item }) {
                   min={16}
                   onChange={(w) => {
                     if (item.type === 'text') set(item, 'w', { w, h: Math.max(item.h, measureTextHeight({ ...item, w })) });
-                    else if (item.type === 'link') set(item, 'w', { w });
+                    else if (item.type === 'link' || item.type === 'shape') set(item, 'w', { w });
                     else set(item, 'w', { w, h: Math.round((w * item.h) / item.w) });
                   }}
                 />
@@ -114,7 +123,7 @@ function ItemPanel({ item }: { item: Item }) {
                   min={16}
                   onChange={(h) => {
                     if (item.type === 'text') set(item, 'h', { h: Math.max(h, measureTextHeight(item)) });
-                    else if (item.type === 'link') set(item, 'h', { h });
+                    else if (item.type === 'link' || item.type === 'shape') set(item, 'h', { h });
                     else set(item, 'h', { h, w: Math.round((h * item.w) / item.h) });
                   }}
                 />
@@ -259,7 +268,71 @@ function TypeSection({ item }: { item: Item }) {
           </a>
         </Section>
       );
-    case 'arrow':
+    case 'shape':
+      return (
+        <Section title="Shape">
+          <Row label="Shape">
+            <Segmented
+              value={item.shape}
+              options={[
+                { value: 'rect', label: 'Rectangle' },
+                { value: 'ellipse', label: 'Ellipse' },
+              ]}
+              onChange={(shape) => set(item, 'shape', { shape })}
+            />
+          </Row>
+          <Row label="Fill">
+            <ColorField value={item.fill} allowNone onChange={(fill) => set(item, 'fill', { fill })} />
+          </Row>
+          <Row label="Stroke">
+            <ColorField value={item.stroke} allowNone onChange={(stroke) => set(item, 'stroke', { stroke })} />
+          </Row>
+          <Row label="Stroke width">
+            <NumberField value={item.strokeWidth} min={0} step={0.5} onChange={(strokeWidth) => set(item, 'strokeWidth', { strokeWidth })} />
+          </Row>
+          {item.shape === 'rect' && (
+            <Row label="Corner radius">
+              <NumberField value={item.radius} min={0} onChange={(radius) => set(item, 'radius', { radius })} />
+            </Row>
+          )}
+        </Section>
+      );
+    case 'arrow': {
+      const heads = [
+        { value: 'none' as const, label: 'None' },
+        { value: 'arrow' as const, label: 'Arrow' },
+        { value: 'dot' as const, label: 'Dot' },
+      ];
+      const { a, b } = arrowEnds(item);
+      const len = Math.round(Math.hypot(b.x - a.x, b.y - a.y));
+      return (
+        <Section title={itemLabel(item)}>
+          <Row label="Length">
+            <NumberField
+              value={len}
+              min={1}
+              onChange={(l) => {
+                const k = l / (len || 1);
+                set(item, 'length', arrowWithEnds(item, a, { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k }));
+              }}
+            />
+          </Row>
+          <Row label="Width">
+            <NumberField value={item.strokeWidth} min={0.5} step={0.5} onChange={(strokeWidth) => set(item, 'strokeWidth', { strokeWidth })} />
+          </Row>
+          <Row label="Color">
+            <ColorField value={item.color} onChange={(color) => set(item, 'color', { color })} />
+          </Row>
+          <Row label="Start">
+            <Segmented value={item.startHead} options={heads} onChange={(startHead) => set(item, 'startHead', { startHead })} />
+          </Row>
+          <Row label="End">
+            <Segmented value={item.endHead} options={heads} onChange={(endHead) => set(item, 'endHead', { endHead })} />
+          </Row>
+          <p className="muted small">Drag the round handles to move either end. Hold Shift to snap the angle.</p>
+        </Section>
+      );
+    }
     case 'stroke':
     case 'path':
       return (

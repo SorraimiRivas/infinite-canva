@@ -1,6 +1,8 @@
 import type { AssetMeta, Id, Item, Vec2 } from '../model/types';
 import { aabb, hitItem, rectFromPoints, rectsIntersect, unionRects, type Rect } from '../model/geometry';
-import { newId } from '../model/factory';
+import { arrowEnds, arrowWithEnds, newId } from '../model/factory';
+import type { ArrowItem } from '../model/types';
+import { assetDragType, componentDragType, placeAsset, placeComponent, type ComponentId } from './insert';
 import { actions, checkpoint, editor } from '../store/store';
 import { CORNERS, HANDLE, handlePositions, keepsAspect, rotateHandle, type Renderer } from './renderer';
 import { insertFiles, insertLink, insertText, viewportCenter } from './insert';
@@ -11,7 +13,7 @@ const MIN_ZOOM = 0.02;
 const MAX_ZOOM = 8;
 const CLIP_MARKER = 'infinite-canvas-story/items:';
 
-type Frame = { x: number; y: number; w: number; h: number };
+type Frame = { x: number; y: number; w: number; h: number; arrow?: ArrowItem };
 
 type Gesture =
   | { kind: 'pan'; start: Vec2; cam: { x: number; y: number } }
@@ -19,6 +21,7 @@ type Gesture =
   | { kind: 'resize'; sx: number; sy: number; item: Item; anchor: Vec2; started: boolean }
   | { kind: 'groupResize'; sx: number; sy: number; bounds: Rect; origins: Map<Id, Frame>; started: boolean }
   | { kind: 'rotate'; item: Item; started: boolean }
+  | { kind: 'endpoint'; item: ArrowItem; end: 'start' | 'end'; started: boolean }
   | { kind: 'marquee'; start: Vec2; base: Id[] };
 
 const isEditable = (t: EventTarget | null) =>
@@ -97,7 +100,11 @@ export class Interaction {
     const pad = 3 / camera.zoom;
     for (let i = board.order.length - 1; i >= 0; i--) {
       const it = board.items[board.order[i]];
-      if (it && hitItem(it, p, pad)) return it;
+      if (!it) continue;
+      if (it.type === 'arrow') {
+        const { a, b } = arrowEnds(it);
+        if (distToSegment(p, a, b) <= Math.max(it.strokeWidth / 2 + pad, 6 / camera.zoom)) return it;
+      } else if (hitItem(it, p, pad)) return it;
     }
     return null;
   }
@@ -106,6 +113,7 @@ export class Interaction {
     | { kind: 'rotate'; item: Item }
     | { kind: 'resize'; item: Item; sx: number; sy: number }
     | { kind: 'groupResize'; sx: number; sy: number; bounds: Rect }
+    | { kind: 'endpoint'; item: ArrowItem; end: 'start' | 'end' }
     | null {
     const sel = this.selectedItems();
     const near = (w: Vec2) => {
@@ -115,6 +123,12 @@ export class Interaction {
     if (sel.length === 1) {
       const it = sel[0];
       if (it.locked || this.state().editingId === it.id) return null;
+      if (it.type === 'arrow') {
+        const { a, b } = arrowEnds(it);
+        if (near(b)) return { kind: 'endpoint', item: it, end: 'end' };
+        if (near(a)) return { kind: 'endpoint', item: it, end: 'start' };
+        return null;
+      }
       if (near(rotateHandle(it, this.state().camera.zoom))) return { kind: 'rotate', item: it };
       for (const h of handlePositions(it)) if (near(h.world)) return { kind: 'resize', item: it, sx: h.sx, sy: h.sy };
     } else if (sel.length > 1) {
@@ -190,6 +204,10 @@ export class Interaction {
     }
 
     const h = this.hitHandle(screen);
+    if (h?.kind === 'endpoint') {
+      this.gesture = { kind: 'endpoint', item: h.item, end: h.end, started: false };
+      return;
+    }
     if (h?.kind === 'rotate') {
       this.gesture = { kind: 'rotate', item: h.item, started: false };
       return;
@@ -201,7 +219,9 @@ export class Interaction {
       return;
     }
     if (h?.kind === 'groupResize') {
-      const origins = new Map(this.selectedItems().map((i) => [i.id, { x: i.x, y: i.y, w: i.w, h: i.h }]));
+      const origins = new Map(
+        this.selectedItems().map((i) => [i.id, { x: i.x, y: i.y, w: i.w, h: i.h, arrow: i.type === 'arrow' ? i : undefined }]),
+      );
       this.gesture = { kind: 'groupResize', sx: h.sx, sy: h.sy, bounds: h.bounds, origins, started: false };
       return;
     }
@@ -244,7 +264,7 @@ export class Interaction {
         return;
       }
       const h = this.hitHandle(screen);
-      if (h?.kind === 'rotate') this.setCursor('crosshair');
+      if (h?.kind === 'rotate' || h?.kind === 'endpoint') this.setCursor('crosshair');
       else if (h?.kind === 'resize') this.setCursor(resizeCursor(h.sx, h.sy, h.item.rotation));
       else if (h?.kind === 'groupResize') this.setCursor(resizeCursor(h.sx, h.sy, 0));
       else this.setCursor('default');
@@ -303,11 +323,34 @@ export class Interaction {
           (it) => {
             const o = g.origins.get(it.id)!;
             const next = { x: ax + (o.x - ax) * s, y: ay + (o.y - ay) * s, w: Math.max(MIN_SIZE, o.w * s), h: Math.max(MIN_SIZE, o.h * s) };
+            if (it.type === 'arrow' && o.arrow) {
+              const scaleP = (q: Vec2) => ({ x: ax + (q.x - ax) * s, y: ay + (q.y - ay) * s });
+              const { a, b } = arrowEnds(o.arrow);
+              return arrowWithEnds(it, scaleP(a), scaleP(b));
+            }
             if (it.type === 'text') return { ...next, fontSize: Math.max(4, Math.round(it.fontSize * (next.w / it.w) * 10) / 10) };
             return next;
           },
           { history: false },
         );
+        break;
+      }
+      case 'endpoint': {
+        if (!g.started) {
+          g.started = true;
+          checkpoint();
+        }
+        const { a, b } = arrowEnds(g.item);
+        const fixed = g.end === 'end' ? a : b;
+        let q = p;
+        if (e.shiftKey) {
+          const step = Math.PI / 12;
+          const ang = Math.round(Math.atan2(p.y - fixed.y, p.x - fixed.x) / step) * step;
+          const len = Math.hypot(p.x - fixed.x, p.y - fixed.y);
+          q = { x: fixed.x + Math.cos(ang) * len, y: fixed.y + Math.sin(ang) * len };
+        }
+        q = { x: Math.round(q.x), y: Math.round(q.y) };
+        actions.updateItems([g.item.id], g.end === 'end' ? arrowWithEnds(g.item, a, q) : arrowWithEnds(g.item, q, b), { history: false });
         break;
       }
       case 'rotate': {
@@ -377,6 +420,18 @@ export class Interaction {
   private onDrop = (e: DragEvent) => {
     e.preventDefault();
     const p = this.world(e);
+    const comp = e.dataTransfer?.getData(componentDragType);
+    if (comp) {
+      placeComponent(comp as ComponentId, p);
+      actions.setTool('select');
+      return;
+    }
+    const assetId = e.dataTransfer?.getData(assetDragType);
+    if (assetId) {
+      const meta = this.state().board.assets[assetId];
+      if (meta) placeAsset(meta, p);
+      return;
+    }
     const files = [...(e.dataTransfer?.files ?? [])];
     if (files.length) {
       void insertFiles(files, p);
@@ -577,4 +632,12 @@ function resizeFrame(it: Item, sx: number, sy: number, anchor: Vec2, p: Vec2, sh
   const cx = anchor.x + ox * c2 - oy * s2;
   const cy = anchor.y + ox * s2 + oy * c2;
   return { x: Math.round(cx - w / 2), y: Math.round(cy - h / 2), w: Math.round(w), h: Math.round(h) };
+}
+
+function distToSegment(p: Vec2, a: Vec2, b: Vec2): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const l2 = dx * dx + dy * dy;
+  const t = l2 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2)) : 0;
+  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
 }

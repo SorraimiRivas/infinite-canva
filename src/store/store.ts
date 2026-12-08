@@ -89,10 +89,27 @@ export const actions = {
     set({ editingId: id });
   },
 
+  /** Add files to the library. Existing entries keep their metadata. */
   addAssets(metas: AssetMeta[]) {
     if (!metas.length) return;
     const assets = { ...get().board.assets };
-    for (const m of metas) assets[m.id] = m;
+    const now = Date.now();
+    for (const m of metas) assets[m.id] = assets[m.id] ?? { addedBy: 'user', addedAt: now, ...m };
+    commitBoard({ assets });
+  },
+
+  updateAsset(id: Id, patch: Partial<AssetMeta>) {
+    const a = get().board.assets[id];
+    if (!a) return;
+    commitBoard({ assets: { ...get().board.assets, [id]: { ...a, ...patch } } });
+  },
+
+  /** Remove library entries that no item uses. */
+  removeAssets(ids: Id[]) {
+    const b = get().board;
+    const used = new Set(Object.values(b.items).flatMap((it) => ('assetId' in it ? [it.assetId] : [])));
+    const assets = { ...b.assets };
+    for (const id of ids) if (!used.has(id)) delete assets[id];
     commitBoard({ assets });
   },
 

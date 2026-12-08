@@ -723,3 +723,247 @@ button.chip {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+
+/* Left library panel */
+.library {
+  width: 264px;
+  flex: none;
+  background: var(--panel);
+  border-right: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+}
+.lib-section {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.lib-section.grow {
+  flex: 1;
+  border-bottom: 0;
+}
+.lib-section.dropping {
+  background: #eef3fe;
+  outline: 2px dashed var(--accent);
+  outline-offset: -6px;
+}
+.lib-section h3 {
+  margin: 0;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.count {
+  font-size: 11px;
+  color: var(--muted);
+  background: #f1efea;
+  border-radius: 999px;
+  padding: 0 6px;
+  letter-spacing: 0;
+}
+.lib-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.icon-btn.sm {
+  width: 28px;
+  height: 28px;
+}
+.component-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.component {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #faf9f7;
+  cursor: grab;
+  color: #3b3833;
+}
+.component span {
+  font-size: 10px;
+  color: var(--muted);
+}
+.component:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: #f4f7fe;
+}
+.search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0 8px;
+  background: #faf9f7;
+  color: var(--muted);
+}
+.search:focus-within {
+  border-color: var(--accent);
+}
+.search input {
+  border: 0;
+  background: transparent;
+  padding: 5px 0;
+  flex: 1;
+  min-width: 0;
+  outline: none;
+}
+.group-by {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.group-by select {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #faf9f7;
+  padding: 3px 6px;
+  font: inherit;
+}
+.lib-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 24px 8px;
+  color: var(--muted);
+}
+.lib-empty p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.asset-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+}
+.asset-group-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  font-size: 12px;
+}
+.asset-group-head .dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.asset-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.asset {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  cursor: pointer;
+}
+.asset .thumb {
+  aspect-ratio: 1;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #efece6;
+  border: 1px solid var(--line);
+}
+.asset .thumb img,
+.asset .thumb video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.asset.unplaced .thumb {
+  border-style: dashed;
+}
+.asset.unplaced .thumb img,
+.asset.unplaced .thumb video {
+  opacity: 0.7;
+}
+.asset.selected .thumb {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.asset:hover .thumb {
+  border-color: #c9c3b8;
+}
+.asset-name {
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #4a463f;
+}
+.asset-badges {
+  position: absolute;
+  left: 5px;
+  top: 5px;
+  display: flex;
+  gap: 3px;
+}
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.92);
+  color: var(--text);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.1);
+}
+.badge.dim {
+  font-weight: 500;
+  color: var(--muted);
+}
+.badge.ai {
+  background: #7a4fd6;
+  color: #fff;
+}
+.asset-actions {
+  position: absolute;
+  right: 5px;
+  top: 5px;
+  display: none;
+  gap: 3px;
+}
+.asset:hover .asset-actions {
+  display: flex;
+}
+.asset-actions button {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 0;
+  background: rgb(31 29 26 / 0.8);
+  color: #fff;
+  cursor: pointer;
+}
+.asset-actions button:hover {
+  background: var(--accent);
+}

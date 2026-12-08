@@ -1,5 +1,6 @@
 import type { Item, Vec2 } from '../model/types';
-import { createGif, createImage, createLink, createText, createVideo, normalizeUrl } from '../model/factory';
+import type { AssetMeta } from '../model/types';
+import { createArrow, createGif, createImage, createLink, createShape, createText, createVideo, normalizeUrl } from '../model/factory';
 import { fitSize } from '../model/geometry';
 import { ingestFile } from '../persist/db';
 import { actions, editor } from '../store/store';
@@ -27,10 +28,28 @@ const GAP = 24;
 export async function insertFiles(files: File[], at: Vec2 = viewportCenter()) {
   const media = files.filter((f) => /^(image|video)\//.test(f.type));
   if (!media.length) return;
-  const zoom = editor.getState().camera.zoom;
-  const maxSide = Math.max(120, Math.min(2400, MEDIA_SIZES[toolPrefs.getState().mediaSize].px / zoom));
+  const maxSide = mediaMaxSide();
   const metas = await Promise.all(media.map((f) => ingestFile(f)));
   actions.addAssets(metas);
+  placeAssets(metas, at, maxSide);
+}
+
+/** Add files to the asset library only, without placing them. */
+export async function addToLibrary(files: File[]) {
+  const media = files.filter((f) => /^(image|video)\//.test(f.type));
+  const metas = await Promise.all(media.map((f) => ingestFile(f)));
+  actions.addAssets(metas);
+  return metas;
+}
+
+function mediaMaxSide() {
+  const zoom = editor.getState().camera.zoom;
+  return Math.max(120, Math.min(2400, MEDIA_SIZES[toolPrefs.getState().mediaSize].px / zoom));
+}
+
+/** Place library assets on the canvas in a row centered on `at`. */
+export function placeAssets(metas: AssetMeta[], at: Vec2 = viewportCenter(), maxSide = mediaMaxSide()) {
+  if (!metas.length) return;
   const sizes = metas.map((m) => fitSize(m.width ?? 400, m.height ?? 300, maxSide));
   const total = sizes.reduce((s, z) => s + z.w, 0) + GAP * (sizes.length - 1);
   let x = at.x - total / 2;
@@ -66,4 +85,26 @@ export function insertText(text: string, at: Vec2, opts: { edit?: boolean; cente
   actions.addItems([item]);
   if (opts.edit) actions.setEditing(item.id);
   return item;
+}
+
+export const placeAsset = (m: AssetMeta, at?: Vec2) => placeAssets([m], at);
+
+// ---------- prebuilt components ----------
+
+export type ComponentId = 'arrow' | 'line' | 'rect' | 'ellipse';
+export const componentDragType = 'application/x-ics-component';
+export const assetDragType = 'application/x-ics-asset';
+
+/** Drop a prebuilt component centered on `at`, sized for the current zoom. */
+export function placeComponent(id: ComponentId, at: Vec2 = viewportCenter()) {
+  const zoom = editor.getState().camera.zoom;
+  const u = Math.min(20, Math.max(0.05, 1 / zoom)); // one screen px in world units
+  if (id === 'arrow' || id === 'line') {
+    const half = 100 * u;
+    actions.addItems([createArrow({ x: at.x - half, y: at.y }, { x: at.x + half, y: at.y }, id === 'arrow')]);
+    return;
+  }
+  const w = (id === 'ellipse' ? 160 : 200) * u;
+  const h = (id === 'ellipse' ? 160 : 130) * u;
+  actions.addItems([createShape({ x: at.x - w / 2, y: at.y - h / 2, w, h }, id === 'rect' ? 'rect' : 'ellipse')]);
 }

@@ -2,11 +2,13 @@ import { nanoid } from 'nanoid';
 import {
   BOARD_SCHEMA,
   BOARD_VERSION,
+  type ArrowItem,
   type BaseItem,
   type Board,
   type GifItem,
   type ImageItem,
   type LinkItem,
+  type ShapeItem,
   type Source,
   type TextItem,
   type VideoItem,
@@ -133,3 +135,53 @@ export function normalizeUrl(raw: string): string | null {
     return null;
   }
 }
+
+export function createShape(frame: Frame, shape: ShapeItem['shape']): ShapeItem {
+  return {
+    ...base(frame),
+    type: 'shape',
+    shape,
+    fill: '#dbe6ff',
+    stroke: '#3a6ee8',
+    strokeWidth: 2,
+    radius: shape === 'rect' ? 8 : 0,
+  };
+}
+
+/** Arrow or line from a to b (world coordinates). */
+export function createArrow(a: { x: number; y: number }, b: { x: number; y: number }, heads: boolean): ArrowItem {
+  const x = Math.min(a.x, b.x);
+  const y = Math.min(a.y, b.y);
+  return {
+    ...base({ x, y, w: Math.max(1, Math.abs(b.x - a.x)), h: Math.max(1, Math.abs(b.y - a.y)) }),
+    type: 'arrow',
+    start: { point: { x: a.x - x, y: a.y - y } },
+    end: { point: { x: b.x - x, y: b.y - y } },
+    bend: 0,
+    strokeWidth: 3,
+    color: '#1f1d1a',
+    dash: 'solid',
+    startHead: 'none',
+    endHead: heads ? 'arrow' : 'none',
+    label: '',
+  };
+}
+
+/** Recompute an arrow's frame from its end points (world), keeping points relative. */
+export function arrowWithEnds(it: ArrowItem, a: { x: number; y: number }, b: { x: number; y: number }): Partial<ArrowItem> {
+  const x = Math.min(a.x, b.x);
+  const y = Math.min(a.y, b.y);
+  return {
+    x,
+    y,
+    w: Math.max(1, Math.abs(b.x - a.x)),
+    h: Math.max(1, Math.abs(b.y - a.y)),
+    start: { ...it.start, point: { x: a.x - x, y: a.y - y } },
+    end: { ...it.end, point: { x: b.x - x, y: b.y - y } },
+  };
+}
+
+export const arrowEnds = (it: ArrowItem) => ({
+  a: { x: it.x + it.start.point.x, y: it.y + it.start.point.y },
+  b: { x: it.x + it.end.point.x, y: it.y + it.end.point.y },
+});

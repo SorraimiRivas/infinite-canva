@@ -7,9 +7,11 @@ import type {
   Item,
   LinkItem,
   PathItem,
+  ShapeItem,
   StrokeItem,
   TextItem,
   VideoItem,
+  Vec2,
 } from '../model/types';
 import { domainOf } from '../model/factory';
 import { gifSource, imageTexture, videoElement } from './media';
@@ -335,26 +337,60 @@ export class ArrowView extends ItemView<ArrowItem> {
     this.update(item);
   }
   protected applyFrame() {
+    this.root.pivot.set(0, 0);
+    this.root.rotation = 0;
     this.root.position.set(this.item.x, this.item.y);
     this.root.alpha = this.item.opacity;
   }
   draw(item: ArrowItem) {
     const a = item.start.point;
     const b = item.end.point;
-    const g = this.g.clear().moveTo(a.x, a.y).lineTo(b.x, b.y);
-    g.stroke({ width: item.strokeWidth, color: item.color, cap: 'round' });
-    if (item.endHead === 'arrow') {
-      const ang = Math.atan2(b.y - a.y, b.x - a.x);
-      const s = 6 + item.strokeWidth * 2;
-      g.poly([
-        b.x,
-        b.y,
-        b.x - s * Math.cos(ang - 0.45),
-        b.y - s * Math.sin(ang - 0.45),
-        b.x - s * Math.cos(ang + 0.45),
-        b.y - s * Math.sin(ang + 0.45),
-      ]).fill(item.color);
-    }
+    const w = item.strokeWidth;
+    const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    const ux = (b.x - a.x) / len;
+    const uy = (b.y - a.y) / len;
+    const head = 6 + w * 2.2;
+    // Pull the line back under arrow heads so the tip stays sharp.
+    const trimA = item.startHead === 'arrow' ? head * 0.6 : 0;
+    const trimB = item.endHead === 'arrow' ? head * 0.6 : 0;
+    const g = this.g
+      .clear()
+      .moveTo(a.x + ux * trimA, a.y + uy * trimA)
+      .lineTo(b.x - ux * trimB, b.y - uy * trimB)
+      .stroke({ width: w, color: item.color, cap: 'round' });
+    const drawHead = (p: Vec2, dx: number, dy: number, kind: ArrowItem['endHead']) => {
+      if (kind === 'arrow') {
+        const ang = Math.atan2(dy, dx);
+        g.poly([
+          p.x,
+          p.y,
+          p.x - head * Math.cos(ang - 0.42),
+          p.y - head * Math.sin(ang - 0.42),
+          p.x - head * Math.cos(ang + 0.42),
+          p.y - head * Math.sin(ang + 0.42),
+        ]).fill(item.color);
+      } else if (kind === 'dot') g.circle(p.x, p.y, w * 1.6 + 2).fill(item.color);
+    };
+    drawHead(b, ux, uy, item.endHead);
+    drawHead(a, -ux, -uy, item.startHead);
+  }
+}
+
+export class ShapeView extends ItemView<ShapeItem> {
+  private g = new Graphics();
+  constructor(item: ShapeItem) {
+    super(item);
+    this.root.addChild(this.g);
+    this.update(item);
+  }
+  draw(item: ShapeItem) {
+    const { w, h } = item;
+    const g = this.g.clear();
+    if (item.shape === 'ellipse') g.ellipse(w / 2, h / 2, w / 2, h / 2);
+    else g.roundRect(0, 0, w, h, Math.min(item.radius, w / 2, h / 2));
+    if (item.fill !== 'transparent') g.fill(item.fill);
+    if (item.strokeWidth > 0 && item.stroke !== 'transparent')
+      g.stroke({ width: item.strokeWidth, color: item.stroke, alignment: 0.5 });
   }
 }
 
@@ -376,5 +412,7 @@ export function createView(item: Item): ItemView {
       return new PathView(item);
     case 'arrow':
       return new ArrowView(item);
+    case 'shape':
+      return new ShapeView(item);
   }
 }

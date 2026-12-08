@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { CanvasView } from './canvas/CanvasView';
 import { TextEditor } from './canvas/TextEditor';
 import { Inspector } from './ui/Inspector';
+import { LibraryPanel } from './ui/LibraryPanel';
 import { Toolbar } from './ui/Toolbar';
 import { TopBar } from './ui/TopBar';
 import { actions } from './store/store';
@@ -30,6 +31,7 @@ export function App() {
     <div className="app">
       <TopBar saveStatus={saveStatus} />
       <main className="workspace">
+        <LibraryPanel />
         <div className="stage">
           <CanvasView />
           <TextEditor />

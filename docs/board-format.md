@@ -51,7 +51,8 @@ Item types:
 | `video` | `assetId`, `radius`, `playing`, `muted`, `loop` | yes |
 | `text` | `text`, `fontSize`, `color`, `fill`, `align`, `padding`, `radius` | yes |
 | `link` | `url`, `linkTitle`, `fill`, `color`, `radius` | yes |
-| `arrow` | `start`/`end` (`{ itemId?, anchor?, point }`), `bend`, `strokeWidth`, `color`, `dash`, heads, `label` | step 2 |
+| `shape` | `shape: rect \| ellipse`, `fill`, `stroke`, `strokeWidth`, `radius` | yes |
+| `arrow` | `start`/`end` (`{ itemId?, anchor?, point }`), `bend`, `strokeWidth`, `color`, `dash`, `startHead`/`endHead` (`none \| arrow \| dot`), `label`. A line is an arrow with no heads. | free ends yes; binding to items in step 2 |
 | `stroke` | `points: [x, y, pressure][]`, `strokeWidth`, `color`, `smoothing` | step 2 |
 | `path` | `nodes: [{ point, handleIn, handleOut, kind: corner \| smooth \| symmetric }]`, `closed`, `strokeWidth`, `color`, `fill`, `cornerRadius` | step 2 |
 
@@ -69,7 +70,23 @@ the story flow is read: `start.itemId` comes before `end.itemId`.
 `auto` territories are recomputed from proximity and arrows; `manual` ones
 keep their member list.
 
-## Assets
+## Assets (the library)
+
+`board.assets` is the board's asset library. An asset can sit in the library
+without any item on the canvas using it, for example images an agent gathered
+for you to sort through. Fields beyond the file info:
+
+| field | meaning |
+| --- | --- |
+| `addedBy` | `user` or `agent` |
+| `addedAt` | timestamp |
+| `sourceUrl` | where it was found |
+| `description`, `tags` | why it was gathered / what it is |
+| `territoryIds` | manual territory membership while unplaced |
+
+An asset is "placed" when an `image`, `gif` or `video` item references it by
+`assetId`. The editor groups the library by placement, type, source or
+territory (from the items using it plus `territoryIds`).
 
 Binary files are content addressed by SHA-256, so the same image dropped twice
 is stored once. In the browser they live in IndexedDB (`infinite-canvas-story`

@@ -22,6 +22,10 @@ npm run build    # type check + production build in dist/
   Space (or the Pan tool, or middle/right mouse) to drag the view.
 - Drop or paste images, GIFs (animated) and videos (muted loop), or use the
   media button in the bottom dock.
+- Left panel: prebuilt components (arrow, line, rectangle, circle) to click
+  or drag onto the canvas, and the asset library. The library holds every
+  file on the board, placed or not (an agent can gather images there for
+  you), with search and grouping by status, type, source or territory.
 - Text notes: double-click empty space, or the T tool. Edit in place.
 - Link cards: paste a URL, drop a link, or use the link button in the bottom dock.
 - Select (click, Shift-click, drag a box), move, resize from any handle,

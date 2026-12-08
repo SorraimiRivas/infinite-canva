@@ -101,6 +101,18 @@ export interface LinkItem extends BaseItem {
   radius: number;
 }
 
+/** Prebuilt rectangle / ellipse. */
+export interface ShapeItem extends BaseItem {
+  type: 'shape';
+  shape: 'rect' | 'ellipse';
+  /** 'transparent' for no fill. */
+  fill: string;
+  stroke: string;
+  strokeWidth: number;
+  /** Rect corner radius. */
+  radius: number;
+}
+
 /** An arrow end either floats at a point or is bound to another item. */
 export interface ArrowEnd {
   /** Bound item, if any. */
@@ -111,7 +123,10 @@ export interface ArrowEnd {
   point: Vec2;
 }
 
-/** Step 2: connectors that describe how the story flows. */
+/**
+ * Connectors that describe how the story flows. A line is an arrow with no
+ * heads. Binding ends to items arrives in step 2.
+ */
 export interface ArrowItem extends BaseItem {
   type: 'arrow';
   start: ArrowEnd;
@@ -169,6 +184,7 @@ export type Item =
   | VideoItem
   | TextItem
   | LinkItem
+  | ShapeItem
   | ArrowItem
   | StrokeItem
   | PathItem;
@@ -190,7 +206,11 @@ export interface Territory {
   description: string;
 }
 
-/** Metadata for a binary asset. Bytes live in IndexedDB and in the board file. */
+/**
+ * A file in the board's asset library. Bytes live in IndexedDB and in the
+ * board file. An asset can sit in the library without being placed on the
+ * canvas (e.g. images an agent gathered for you to sort through).
+ */
 export interface AssetMeta {
   /** SHA-256 of the bytes, hex. Identical files share one asset. */
   id: Id;
@@ -199,6 +219,16 @@ export interface AssetMeta {
   name: string;
   width?: number;
   height?: number;
+  /** Who brought it in: you (upload/drop/paste) or an agent through MCP. */
+  addedBy?: 'user' | 'agent';
+  addedAt?: number;
+  /** Where it was found, if known. */
+  sourceUrl?: string;
+  /** Why it was gathered / what it is. */
+  description?: string;
+  tags?: string[];
+  /** Manual territory membership for library assets (placed items carry their own). */
+  territoryIds?: Id[];
 }
 
 export interface Camera {
