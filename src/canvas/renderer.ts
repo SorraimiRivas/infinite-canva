@@ -79,6 +79,7 @@ export class Renderer {
       if (!v) {
         const nv = createView(it);
         nv.setTextResolution(this.textResolution());
+        nv.setDetail(this.detailLevel());
         nv.setEditing(id === this.editingId);
         this.views.set(id, nv);
         this.items.addChild(nv.root);
@@ -86,6 +87,8 @@ export class Renderer {
         if (v.item.type !== it.type) {
           v.destroy();
           const nv = createView(it);
+          nv.setTextResolution(this.textResolution());
+          nv.setDetail(this.detailLevel());
           this.views.set(id, nv);
           this.items.addChild(nv.root);
         } else v.update(it as never);
@@ -116,9 +119,19 @@ export class Renderer {
       clearTimeout(this.textResTimer);
       this.textResTimer = window.setTimeout(() => {
         const r = this.textResolution();
-        for (const v of this.views.values()) v.setTextResolution(r);
+        const k = this.detailLevel();
+        for (const v of this.views.values()) {
+          v.setTextResolution(r);
+          v.setDetail(k);
+        }
       }, 200);
     }
+  }
+
+  /** Geometry detail multiplier for vector items: next power of two of on-screen scale. */
+  private detailLevel() {
+    const px = this.camera.zoom * this.app.renderer.resolution;
+    return Math.min(32, Math.max(1, 2 ** Math.ceil(Math.log2(Math.max(1, px)))));
   }
 
   private textResolution() {

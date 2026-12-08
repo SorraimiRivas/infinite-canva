@@ -14,6 +14,7 @@ import type {
   Vec2,
 } from '../model/types';
 import { domainOf } from '../model/factory';
+import { VGraphics } from './vgraphics';
 import { arrowControl, arrowPolyline, isZero, len, lerp, mul, quadAt, sub } from '../model/curves';
 import getStroke from 'perfect-freehand';
 import { gifSource, imageTexture, videoElement } from './media';
@@ -45,6 +46,23 @@ export abstract class ItemView<T extends Item = Item> {
 
   abstract draw(item: T, prev?: T): void;
 
+  protected detail = 1;
+
+  /** Re-tessellate vector graphics for the zoom level (see VGraphics). */
+  setDetail(k: number) {
+    if (this.detail === k || this.destroyed) return;
+    this.detail = k;
+    const visit = (c: Container) => {
+      for (const ch of c.children) {
+        if (ch instanceof VGraphics) ch.setDetail(k);
+        if (ch instanceof Container) visit(ch);
+      }
+      if (c.mask instanceof VGraphics) c.mask.setDetail(k);
+    };
+    visit(this.root);
+    this.draw(this.item);
+  }
+
   /** Called when zoom settles so text stays crisp. */
   setTextResolution(_r: number) {}
 
@@ -63,9 +81,9 @@ function roundedMask(g: Graphics, w: number, h: number, r: number) {
 
 /** Shared base for image / gif / video: placeholder, sprite, rounded mask. */
 abstract class MediaView<T extends ImageItem | GifItem | VideoItem> extends ItemView<T> {
-  protected placeholder = new Graphics();
+  protected placeholder = new VGraphics();
   protected display: Sprite | null = null;
-  protected mask = new Graphics();
+  protected mask = new VGraphics();
 
   constructor(item: T) {
     super(item);
@@ -190,7 +208,7 @@ export class VideoView extends MediaView<VideoItem> {
 }
 
 export class TextView extends ItemView<TextItem> {
-  private bg = new Graphics();
+  private bg = new VGraphics();
   private text: Text;
 
   constructor(item: TextItem) {
@@ -229,8 +247,8 @@ export class TextView extends ItemView<TextItem> {
 }
 
 export class LinkView extends ItemView<LinkItem> {
-  private bg = new Graphics();
-  private icon = new Graphics();
+  private bg = new VGraphics();
+  private icon = new VGraphics();
   private title: Text;
   private meta: Text;
 
@@ -291,7 +309,7 @@ export function strokeOutline(item: Pick<StrokeItem, 'points' | 'strokeWidth' | 
 }
 
 export class StrokeView extends ItemView<StrokeItem> {
-  private g = new Graphics();
+  private g = new VGraphics();
   constructor(item: StrokeItem) {
     super(item);
     this.root.addChild(this.g);
@@ -307,7 +325,19 @@ export class StrokeView extends ItemView<StrokeItem> {
       return;
     }
     const poly = strokeOutline(item);
-    if (poly.length >= 6) this.g.poly(poly, true).fill(item.color);
+    if (poly.length < 6) return;
+    // Smooth outline: quadratic curves through midpoints of the outline points.
+    const n = poly.length / 2;
+    const P = (i: number) => ({ x: poly[(i % n) * 2], y: poly[(i % n) * 2 + 1] });
+    const g = this.g;
+    const m0 = lerp(P(0), P(1), 0.5);
+    g.moveTo(m0.x, m0.y);
+    for (let i = 1; i <= n; i++) {
+      const p = P(i);
+      const m = lerp(p, P(i + 1), 0.5);
+      g.quadraticCurveTo(p.x, p.y, m.x, m.y);
+    }
+    g.closePath().fill(item.color);
   }
 }
 
@@ -349,7 +379,7 @@ export function tracePath(g: Graphics, item: Pick<PathItem, 'nodes' | 'closed' |
 }
 
 export class PathView extends ItemView<PathItem> {
-  private g = new Graphics();
+  private g = new VGraphics();
   constructor(item: PathItem) {
     super(item);
     this.root.addChild(this.g);
@@ -367,8 +397,8 @@ export class PathView extends ItemView<PathItem> {
 }
 
 export class ArrowView extends ItemView<ArrowItem> {
-  private g = new Graphics();
-  private labelBg = new Graphics();
+  private g = new VGraphics();
+  private labelBg = new VGraphics();
   private label: Text;
   constructor(item: ArrowItem) {
     super(item);
@@ -472,7 +502,7 @@ function strokeDashed(g: Graphics, pts: Vec2[], dash: ArrowItem['dash'], w: numb
 }
 
 export class ShapeView extends ItemView<ShapeItem> {
-  private g = new Graphics();
+  private g = new VGraphics();
   constructor(item: ShapeItem) {
     super(item);
     this.root.addChild(this.g);
