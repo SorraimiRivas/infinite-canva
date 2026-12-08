@@ -79,3 +79,18 @@ export function EmptyBoard() {
     </div>
   );
 }
+
+/** Map-mode compass, bottom-left of the board. Fades in with the chart ground. */
+export function Compass() {
+  return (
+    <svg className="compass" viewBox="-32 -40 64 72" width="56" height="63" aria-hidden="true">
+      <text x="0" y="-31" textAnchor="middle" className="compass-n">
+        N
+      </text>
+      <circle r="22" />
+      <circle r="16" className="faint" />
+      <path d="M0 -27 L5 0 L0 27 L-5 0Z" className="needle" />
+      <path d="M-27 0 L0 4 L27 0 L0 -4Z" />
+    </svg>
+  );
+}

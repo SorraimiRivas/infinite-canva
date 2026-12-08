@@ -43,6 +43,9 @@ export function CanvasView() {
         renderer.destroy();
         return;
       }
+      // Map mode: the stage crossfades to a chart ground as you zoom out (see .canvas-host::before).
+      const stage = host.parentElement;
+      renderer.onMapAmount = (m) => stage?.style.setProperty('--map-t', m.toFixed(3));
       interaction = new Interaction(renderer);
       canvasApi.interaction = interaction;
       canvasApi.renderer = renderer;

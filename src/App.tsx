@@ -13,7 +13,7 @@ import { MapPanel } from './ui/MapPanel';
 import { startAgentBridge } from './agent/host';
 import { closeDrawer, useIsMobile, useShell, useUi } from './store/uiState';
 import { useEditor } from './store/store';
-import { EmptyBoard, Toast } from './ui/CanvasOverlays';
+import { Compass, EmptyBoard, Toast } from './ui/CanvasOverlays';
 import { CommandMenu, ShortcutsSheet, useShellShortcuts } from './ui/CommandMenu';
 
 export function App() {
@@ -70,6 +70,7 @@ export function App() {
           <Toolbar />
           <MapPanel />
           <EmptyBoard />
+          <Compass />
           <Toast />
         </div>
         {showInspector && <Inspector />}

@@ -71,6 +71,11 @@ export class Renderer {
   refreshTheme() {
     for (const v of this.views.values()) v.destroy();
     this.views.clear();
+    for (const v of this.regionViews.values()) {
+      v.g.destroy();
+      v.label.destroy();
+    }
+    this.regionViews.clear();
     const board = this.lastBoard;
     this.lastBoard = null;
     if (board) this.sync(board);
@@ -140,7 +145,14 @@ export class Renderer {
           text: '',
           anchor: 0.5,
           resolution: this.app.renderer.resolution * 2,
-          style: { fontFamily: 'Inter, system-ui, sans-serif', fontSize: 15, fontWeight: '700', letterSpacing: 0.4, stroke: { color: 0xffffff, width: 4, join: 'round' } },
+          style: {
+            fontFamily: '"Spectral SC", Spectral, Georgia, serif',
+            fontSize: 17,
+            fontWeight: '500',
+            letterSpacing: 2,
+            fill: canvasTheme.mapInk,
+            stroke: { color: canvasTheme.mapGround, width: 5, join: 'round' },
+          },
         });
         v = { g: new Graphics(), label, key: '' };
         this.regions.addChild(v.g);
@@ -153,7 +165,10 @@ export class Renderer {
         drawRegion(v.g, shape.loops, t.color, z);
       }
       v.label.text = t.name || 'Untitled';
-      v.label.style.fill = shade(t.color, 0.45);
+      const big = shape.bounds.w * z > 420;
+      v.label.style.fontSize = big ? 24 : 17;
+      v.label.style.letterSpacing = big ? 3 : 2;
+      v.label.style.fill = canvasTheme.mapInk;
       v.label.position.set(shape.labelAt.x, shape.labelAt.y);
       v.label.scale.set(1 / z);
     }
@@ -166,11 +181,18 @@ export class Renderer {
     this.updateTerritoryFade();
   }
 
-  /** Territories show when zoomed out and fade away as you zoom in. */
+  /** Called with the map-mode amount (0 = board, 1 = chart) as zoom changes. */
+  onMapAmount: ((m: number) => void) | null = null;
+
+  /** Territories show when zoomed out and fade away as you zoom in. Below ~55% the board turns into a map. */
   private updateTerritoryFade() {
     const z = this.camera.zoom;
     const t = Math.min(1, Math.max(0, (1.1 - z) / (1.1 - 0.45)));
     const vis = t * t * (3 - 2 * t);
+    const mt = Math.min(1, Math.max(0, (0.65 - z) / (0.65 - 0.42)));
+    const m = mt * mt * (3 - 2 * mt);
+    this.items.alpha = 1 - 0.5 * m;
+    this.onMapAmount?.(m);
     for (const [id, v] of this.regionViews) {
       const a = id === this.hoverTerritoryId ? 1 : vis;
       v.g.alpha = a;
@@ -400,18 +422,35 @@ export class Renderer {
 
 function drawRegion(g: Graphics, loops: Vec2[][], color: string, zoom: number) {
   g.clear();
+  // Map-style territory: a light wash and a dashed inked edge of constant on-screen size.
+  for (const loop of loops) g.poly(loop.flatMap((p) => [p.x, p.y]), true).fill({ color, alpha: 0.18 });
+  const dash = 7 / zoom;
+  const gap = 5 / zoom;
   for (const loop of loops) {
-    g.poly(loop.flatMap((p) => [p.x, p.y]), true).fill({ color, alpha: 0.2 });
-    g.stroke({ width: 2 / zoom, color, alpha: 0.85, join: 'round' });
+    let on = true;
+    let left = dash;
+    for (let i = 0; i < loop.length; i++) {
+      let a = loop[i];
+      const b = loop[(i + 1) % loop.length];
+      let len = Math.hypot(b.x - a.x, b.y - a.y);
+      while (len > 0) {
+        const step = Math.min(left, len);
+        const k = step / len;
+        const c = { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k };
+        if (on) g.moveTo(a.x, a.y).lineTo(c.x, c.y);
+        a = c;
+        len -= step;
+        left -= step;
+        if (left <= 1e-9) {
+          on = !on;
+          left = on ? dash : gap;
+        }
+      }
+    }
   }
+  g.stroke({ width: 1.5 / zoom, color, alpha: 0.95, cap: 'round' });
 }
 
-/** Mix a hex color toward black by `amount`. */
-function shade(hex: string, amount: number) {
-  const n = parseInt(hex.slice(1), 16);
-  const f = (c: number) => Math.round(c * (1 - amount));
-  return (f((n >> 16) & 255) << 16) | (f((n >> 8) & 255) << 8) | f(n & 255);
-}
 
 export const CORNERS: [number, number][] = [
   [-1, -1],

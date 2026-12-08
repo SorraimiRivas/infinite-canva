@@ -2224,3 +2224,93 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
   grid-column: span 2;
   grid-template-columns: 84px minmax(0, 1fr);
 }
+
+/* ───────── Map mode (slice 4): the New World chart ───────── */
+.stage {
+  --map-t: 0;
+}
+.canvas-host::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-color: var(--map-ground);
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27480%27%20height%3D%27160%27%3E%3Cpath%20d%3D%27M0%2020%20C%2080%206%2C%20160%2034%2C%20240%2020%20S%20400%2010%2C%20480%2020%27%20fill%3D%27none%27%20stroke%3D%27%231C262C%27%20stroke-width%3D%271%27/%3E%3Cpath%20d%3D%27M0%2060%20C%2080%2046%2C%20160%2074%2C%20240%2060%20S%20400%2050%2C%20480%2060%27%20fill%3D%27none%27%20stroke%3D%27%231C262C%27%20stroke-width%3D%271%27/%3E%3Cpath%20d%3D%27M0%20100%20C%2080%2086%2C%20160%20114%2C%20240%20100%20S%20400%2090%2C%20480%20100%27%20fill%3D%27none%27%20stroke%3D%27%231C262C%27%20stroke-width%3D%271%27/%3E%3Cpath%20d%3D%27M0%20140%20C%2080%20126%2C%20160%20154%2C%20240%20140%20S%20400%20130%2C%20480%20140%27%20fill%3D%27none%27%20stroke%3D%27%231C262C%27%20stroke-width%3D%271%27/%3E%3C/svg%3E");
+  opacity: var(--map-t);
+  pointer-events: none;
+}
+[data-theme='day'] .canvas-host::before {
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27480%27%20height%3D%27160%27%3E%3Cpath%20d%3D%27M0%2020%20C%2080%206%2C%20160%2034%2C%20240%2020%20S%20400%2010%2C%20480%2020%27%20fill%3D%27none%27%20stroke%3D%27%23D9CCB0%27%20stroke-width%3D%271%27/%3E%3Cpath%20d%3D%27M0%2060%20C%2080%2046%2C%20160%2074%2C%20240%2060%20S%20400%2050%2C%20480%2060%27%20fill%3D%27none%27%20stroke%3D%27%23D9CCB0%27%20stroke-width%3D%271%27/%3E%3Cpath%20d%3D%27M0%20100%20C%2080%2086%2C%20160%20114%2C%20240%20100%20S%20400%2090%2C%20480%20100%27%20fill%3D%27none%27%20stroke%3D%27%23D9CCB0%27%20stroke-width%3D%271%27/%3E%3Cpath%20d%3D%27M0%20140%20C%2080%20126%2C%20160%20154%2C%20240%20140%20S%20400%20130%2C%20480%20140%27%20fill%3D%27none%27%20stroke%3D%27%23D9CCB0%27%20stroke-width%3D%271%27/%3E%3C/svg%3E");
+}
+.canvas-host canvas {
+  position: relative;
+  z-index: 1;
+}
+.compass {
+  position: absolute;
+  left: 20px;
+  bottom: 18px;
+  z-index: 2;
+  opacity: var(--map-t);
+  pointer-events: none;
+  fill: none;
+  stroke: var(--map-gold);
+  stroke-width: 1.2;
+}
+.compass .faint {
+  stroke-opacity: 0.5;
+}
+.compass .needle {
+  fill: var(--map-gold);
+  fill-opacity: 0.25;
+}
+.compass-n {
+  fill: var(--map-gold);
+  stroke: none;
+  font-family: var(--font-map);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+/* Map card and zoom: one bottom-right cluster */
+.map-panel {
+  width: 240px;
+  bottom: 64px;
+  background: var(--surface-raised);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-float);
+  overflow: hidden;
+}
+.map-panel .minimap {
+  display: block;
+  margin: 0 6px;
+  border-radius: var(--radius-sm);
+  background: var(--map-ground);
+}
+.legend-name,
+.map-panel .legend-row span:not(.muted) {
+  font-family: var(--font-map);
+  font-weight: 500;
+  letter-spacing: 0.05em;
+}
+.zoom-cluster {
+  bottom: 16px;
+  height: 36px;
+  padding: 0 2px;
+  border-radius: var(--radius-full);
+}
+.zoom-cluster .tool.sm.zoom-label {
+  height: 30px;
+  border-radius: var(--radius-full);
+  font-variant-numeric: tabular-nums;
+}
+.legend-row:hover {
+  background: var(--surface-hover);
+}
+.map-head {
+  height: 36px;
+  padding: 0 10px;
+  font-weight: 500;
+}
+.map-head svg {
+  color: var(--ink-muted);
+}
