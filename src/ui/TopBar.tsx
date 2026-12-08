@@ -1,0 +1,75 @@
+import { useRef, useState } from 'react';
+import { actions, editor, useEditor } from '../store/store';
+import { downloadBoardFile, importBoardFile } from '../persist/boardFile';
+import { canvasApi } from '../canvas/CanvasView';
+import { ArrowClockwise, ArrowCounterClockwise, DownloadSimple, MapTrifold, UploadSimple } from '@phosphor-icons/react';
+
+export function TopBar({ saveStatus }: { saveStatus: 'saving' | 'saved' | 'error' | 'idle' }) {
+  const name = useEditor((s) => s.board.name);
+  const canUndo = useEditor((s) => s.past.length > 0);
+  const canRedo = useEditor((s) => s.future.length > 0);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+
+  const doExport = async () => {
+    setBusy(true);
+    try {
+      const { board, camera } = editor.getState();
+      await downloadBoardFile({ ...board, camera });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const doImport = async (file: File) => {
+    if (editor.getState().board.order.length && !confirm('Replace the current board with this file? Export first if you want to keep it.')) return;
+    setBusy(true);
+    try {
+      const board = await importBoardFile(await file.text());
+      actions.loadBoard(board);
+      requestAnimationFrame(() => canvasApi.interaction?.zoomToFit());
+    } catch (e) {
+      alert((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <header className="topbar">
+      <span className="logo">
+        <MapTrifold size={20} weight="duotone" />
+      </span>
+      <input className="board-name" value={name} onChange={(e) => actions.renameBoard(e.target.value)} aria-label="Board name" />
+      <span className={`save-status ${saveStatus}`}>
+        {saveStatus === 'saving' ? 'Saving…' : saveStatus === 'error' ? 'Save failed' : saveStatus === 'saved' ? 'Saved locally' : ''}
+      </span>
+      <span className="spacer" />
+      <button type="button" className="btn icon" disabled={!canUndo} onClick={actions.undo} title="Undo (⌘/Ctrl Z)" aria-label="Undo">
+        <ArrowCounterClockwise size={16} />
+      </button>
+      <button type="button" className="btn icon" disabled={!canRedo} onClick={actions.redo} title="Redo (⌘/Ctrl ⇧ Z)" aria-label="Redo">
+        <ArrowClockwise size={16} />
+      </button>
+      <button type="button" className="btn" disabled={busy} onClick={() => fileRef.current?.click()}>
+        <UploadSimple size={16} />
+        Import
+      </button>
+      <button type="button" className="btn primary" disabled={busy} onClick={doExport}>
+        <DownloadSimple size={16} />
+        Export board
+      </button>
+      <input
+        ref={fileRef}
+        type="file"
+        accept=".json,application/json"
+        hidden
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) void doImport(f);
+          e.target.value = '';
+        }}
+      />
+    </header>
+  );
+}
