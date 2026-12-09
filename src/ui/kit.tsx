@@ -356,3 +356,47 @@ export function Chip({ children, color }: { children: ReactNode; color?: string 
     </span>
   );
 }
+
+// ---------------------------------------------------------------- glyphs
+
+/** Small 12px glyphs for field prefixes that Phosphor has no icon for. */
+function Glyph({ children }: { children: ReactNode }) {
+  return (
+    <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" aria-hidden="true">
+      {children}
+    </svg>
+  );
+}
+
+export const RadiusGlyph = () => (
+  <Glyph>
+    <path d="M2 10.5V6.5a4.5 4.5 0 0 1 4.5-4.5h4" />
+  </Glyph>
+);
+
+export const PaddingGlyph = () => (
+  <Glyph>
+    <rect x="1.5" y="1.5" width="9" height="9" rx="1.5" />
+    <rect x="4" y="4" width="4" height="4" rx="0.5" strokeDasharray="1.2 1.2" />
+  </Glyph>
+);
+
+export const WeightGlyph = () => (
+  <Glyph>
+    <path d="M1.5 2.5h9" strokeWidth="0.8" />
+    <path d="M1.5 5.75h9" strokeWidth="1.4" />
+    <path d="M1.5 9.5h9" strokeWidth="2.2" />
+  </Glyph>
+);
+
+export const LengthGlyph = () => (
+  <Glyph>
+    <path d="M1.5 6h9M1.5 3.5v5M10.5 3.5v5" />
+  </Glyph>
+);
+
+export const CurveGlyph = () => (
+  <Glyph>
+    <path d="M1.5 10C3 4 9 4 10.5 10" />
+  </Glyph>
+);

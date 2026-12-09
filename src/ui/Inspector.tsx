@@ -21,6 +21,7 @@ import {
   Scribble,
   Shapes,
   Stack,
+  TextAa,
   TextT,
   type Icon,
   ArrowsOut,
@@ -39,7 +40,30 @@ import {
   X,
   Keyboard,
 } from '@phosphor-icons/react';
-import { Button, ButtonRow, Chip, ColorDot, ColorField, FieldGrid, Hint, IconButton, LinkButton, NumberField, Row, Section, Segmented, TagsField, TextArea, TextInput, Toggle } from './kit';
+import {
+  Button,
+  ButtonRow,
+  Chip,
+  ColorDot,
+  ColorField,
+  CurveGlyph,
+  FieldGrid,
+  Hint,
+  IconButton,
+  LengthGlyph,
+  LinkButton,
+  NumberField,
+  PaddingGlyph,
+  RadiusGlyph,
+  Row,
+  Section,
+  Segmented,
+  TagsField,
+  TextArea,
+  TextInput,
+  Toggle,
+  WeightGlyph,
+} from './kit';
 
 const TYPE_ICON: Record<Item['type'], Icon> = {
   image: ImageSquare,
@@ -104,8 +128,6 @@ function set(item: Item, field: string, patch: Partial<Item>) {
 }
 
 function ItemPanel({ item }: { item: Item }) {
-  const deg = Math.round((item.rotation * 180) / Math.PI);
-  const isFramed = item.type !== 'arrow' && item.type !== 'stroke' && item.type !== 'path';
   return (
     <aside className="inspector">
       <header>
@@ -113,48 +135,13 @@ function ItemPanel({ item }: { item: Item }) {
         <CloseButton />
       </header>
 
-      <Section title="Frame">
-        <FieldGrid>
-          <NumberField prefix="X" value={item.x} onChange={(x) => set(item, 'x', { x })} />
-          <NumberField prefix="Y" value={item.y} onChange={(y) => set(item, 'y', { y })} />
-          {isFramed && (
-            <>
-              <NumberField
-                prefix="W"
-                value={item.w}
-                min={16}
-                onChange={(w) => {
-                  if (item.type === 'text') set(item, 'w', { w, h: Math.max(item.h, measureTextHeight({ ...item, w })) });
-                  else if (item.type === 'link' || item.type === 'shape') set(item, 'w', { w });
-                  else set(item, 'w', { w, h: Math.round((w * item.h) / item.w) });
-                }}
-              />
-              <NumberField
-                prefix="H"
-                value={item.h}
-                min={16}
-                onChange={(h) => {
-                  if (item.type === 'text') set(item, 'h', { h: Math.max(h, measureTextHeight(item)) });
-                  else if (item.type === 'link' || item.type === 'shape') set(item, 'h', { h });
-                  else set(item, 'h', { h, w: Math.round((h * item.w) / item.h) });
-                }}
-              />
-              <NumberField prefix={<ArrowClockwise size={12} />} label="Rotation" value={deg} suffix="°" onChange={(d) => set(item, 'rotation', { rotation: (d * Math.PI) / 180 })} />
-            </>
-          )}
-          <NumberField
-            prefix={<CircleHalf size={12} />}
-            label="Opacity"
-            value={Math.round(item.opacity * 100)}
-            min={0}
-            max={100}
-            suffix="%"
-            onChange={(o) => set(item, 'opacity', { opacity: o / 100 })}
-          />
-        </FieldGrid>
-      </Section>
-
-      <TypeSection item={item} />
+      <ContentSection item={item} />
+      <LayoutSection item={item} />
+      <TypographySection item={item} />
+      <AppearanceSection item={item} />
+      {item.type === 'arrow' && <EndsSection arrow={item} />}
+      {item.type === 'arrow' && <LinePointsSection arrow={item} />}
+      {item.type === 'path' && <PathSection path={item} />}
       <StorySection item={item} />
       <TerritorySection items={[item]} />
       <ArrangeSection ids={[item.id]} locked={item.locked} />
@@ -162,36 +149,9 @@ function ItemPanel({ item }: { item: Item }) {
   );
 }
 
-function TypeSection({ item }: { item: Item }) {
+/** What the item holds: its text, its link, or how its media plays. */
+function ContentSection({ item }: { item: Item }) {
   switch (item.type) {
-    case 'image':
-    case 'gif':
-    case 'video':
-      return (
-        <Section title="Appearance">
-          <Row label="Radius">
-            <NumberField value={item.radius} min={0} onChange={(radius) => set(item, 'radius', { radius })} />
-          </Row>
-          {item.type === 'gif' && (
-            <Row label="Playing">
-              <Toggle value={item.playing} onChange={(playing) => set(item, 'playing', { playing })} />
-            </Row>
-          )}
-          {item.type === 'video' && (
-            <>
-              <Row label="Playing">
-                <Toggle value={item.playing} onChange={(playing) => set(item, 'playing', { playing })} />
-              </Row>
-              <Row label="Muted">
-                <Toggle value={item.muted} onChange={(muted) => set(item, 'muted', { muted })} />
-              </Row>
-              <Row label="Loop">
-                <Toggle value={item.loop} onChange={(loop) => set(item, 'loop', { loop })} />
-              </Row>
-            </>
-          )}
-        </Section>
-      );
     case 'text':
       return (
         <Section title="Text">
@@ -204,41 +164,6 @@ function TypeSection({ item }: { item: Item }) {
               set(item, 'text', { text, h: Math.max(measureTextHeight({ ...item, text }), 32) });
             }}
           />
-          <Row label="Font size">
-            <NumberField
-              value={item.fontSize}
-              min={4}
-              max={400}
-              onChange={(fontSize) => set(item, 'fontSize', { fontSize, h: measureTextHeight({ ...item, fontSize }) })}
-            />
-          </Row>
-          <Row label="Align">
-            <Segmented
-              value={item.align}
-              options={[
-                { value: 'left', label: 'Left', icon: <TextAlignLeft size={16} /> },
-                { value: 'center', label: 'Center', icon: <TextAlignCenter size={16} /> },
-                { value: 'right', label: 'Right', icon: <TextAlignRight size={16} /> },
-              ]}
-              onChange={(align) => set(item, 'align', { align })}
-            />
-          </Row>
-          <Row label="Text color">
-            <ColorField value={item.color} onChange={(color) => set(item, 'color', { color })} />
-          </Row>
-          <Row label="Background">
-            <ColorField value={item.fill} allowNone onChange={(fill) => set(item, 'fill', { fill })} />
-          </Row>
-          <Row label="Padding">
-            <NumberField
-              value={item.padding}
-              min={0}
-              onChange={(padding) => set(item, 'padding', { padding, h: measureTextHeight({ ...item, padding }) })}
-            />
-          </Row>
-          <Row label="Radius">
-            <NumberField value={item.radius} min={0} onChange={(radius) => set(item, 'radius', { radius })} />
-          </Row>
         </Section>
       );
     case 'link':
@@ -261,33 +186,245 @@ function TypeSection({ item }: { item: Item }) {
               onChange={(e) => set(item, 'linkTitle', { linkTitle: e.target.value })}
             />
           </Row>
-          <Row label="Background">
-            <ColorField value={item.fill} onChange={(fill) => set(item, 'fill', { fill })} />
-          </Row>
-          <Row label="Text color">
-            <ColorField value={item.color} onChange={(color) => set(item, 'color', { color })} />
-          </Row>
-          <Row label="Radius">
-            <NumberField value={item.radius} min={0} onChange={(radius) => set(item, 'radius', { radius })} />
-          </Row>
           <LinkButton href={item.url} icon={<ArrowSquareOut size={14} />}>
             Open link
           </LinkButton>
         </Section>
       );
+    case 'gif':
+      return (
+        <Section title="Playback">
+          <Row label="Playing">
+            <Toggle value={item.playing} onChange={(playing) => set(item, 'playing', { playing })} />
+          </Row>
+        </Section>
+      );
+    case 'video':
+      return (
+        <Section title="Playback">
+          <Row label="Playing">
+            <Toggle value={item.playing} onChange={(playing) => set(item, 'playing', { playing })} />
+          </Row>
+          <Row label="Muted">
+            <Toggle value={item.muted} onChange={(muted) => set(item, 'muted', { muted })} />
+          </Row>
+          <Row label="Loop">
+            <Toggle value={item.loop} onChange={(loop) => set(item, 'loop', { loop })} />
+          </Row>
+        </Section>
+      );
+    default:
+      return null;
+  }
+}
+
+/** Geometry: where the item is, how big, and its outline (shape, corners, padding). */
+function LayoutSection({ item }: { item: Item }) {
+  const position = (
+    <>
+      <NumberField prefix="X" value={item.x} onChange={(x) => set(item, 'x', { x })} />
+      <NumberField prefix="Y" value={item.y} onChange={(y) => set(item, 'y', { y })} />
+    </>
+  );
+
+  if (item.type === 'arrow') {
+    const { a, b } = arrowEnds(item);
+    const len = Math.round(Math.hypot(b.x - a.x, b.y - a.y));
+    return (
+      <Section title="Layout">
+        <FieldGrid>
+          {position}
+          <NumberField
+            prefix={<LengthGlyph />}
+            label="Length"
+            value={len}
+            min={1}
+            onChange={(l) => {
+              const k = l / (len || 1);
+              set(item, 'length', arrowFromEnds({ ...item, end: { point: item.end.point } }, a, { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k }));
+            }}
+          />
+          {!item.via?.length && (
+            <NumberField
+              prefix={<CurveGlyph />}
+              label="Curve"
+              value={item.bend}
+              onChange={(bend) => set(item, 'bend', arrowFromEnds({ ...item, bend }, a, b))}
+            />
+          )}
+        </FieldGrid>
+      </Section>
+    );
+  }
+
+  if (item.type === 'stroke') {
+    return (
+      <Section title="Layout">
+        <FieldGrid>{position}</FieldGrid>
+      </Section>
+    );
+  }
+
+  if (item.type === 'path') {
+    return (
+      <Section title="Layout">
+        <FieldGrid>
+          {position}
+          <NumberField
+            prefix={<RadiusGlyph />}
+            label="Corner radius"
+            value={item.cornerRadius}
+            min={0}
+            onChange={(cornerRadius) => set(item, 'cornerRadius', { cornerRadius })}
+          />
+        </FieldGrid>
+      </Section>
+    );
+  }
+
+  const deg = Math.round((item.rotation * 180) / Math.PI);
+  const hasRadius = item.type !== 'shape' || item.shape === 'rect';
+  return (
+    <Section title="Layout">
+      {item.type === 'shape' && (
+        <Segmented
+          value={item.shape}
+          options={[
+            { value: 'rect', label: 'Rectangle' },
+            { value: 'ellipse', label: 'Ellipse' },
+          ]}
+          onChange={(shape) => set(item, 'shape', { shape })}
+        />
+      )}
+      <FieldGrid>
+        {position}
+        <NumberField
+          prefix="W"
+          label="Width"
+          value={item.w}
+          min={16}
+          onChange={(w) => {
+            if (item.type === 'text') set(item, 'w', { w, h: Math.max(item.h, measureTextHeight({ ...item, w })) });
+            else if (item.type === 'link' || item.type === 'shape') set(item, 'w', { w });
+            else set(item, 'w', { w, h: Math.round((w * item.h) / item.w) });
+          }}
+        />
+        <NumberField
+          prefix="H"
+          label="Height"
+          value={item.h}
+          min={16}
+          onChange={(h) => {
+            if (item.type === 'text') set(item, 'h', { h: Math.max(h, measureTextHeight(item)) });
+            else if (item.type === 'link' || item.type === 'shape') set(item, 'h', { h });
+            else set(item, 'h', { h, w: Math.round((h * item.w) / item.h) });
+          }}
+        />
+        <NumberField prefix={<ArrowClockwise size={12} />} label="Rotation" value={deg} suffix="°" onChange={(d) => set(item, 'rotation', { rotation: (d * Math.PI) / 180 })} />
+        {hasRadius && (
+          <NumberField prefix={<RadiusGlyph />} label="Corner radius" value={item.radius} min={0} onChange={(radius) => set(item, 'radius', { radius })} />
+        )}
+        {item.type === 'text' && (
+          <NumberField
+            prefix={<PaddingGlyph />}
+            label="Padding"
+            value={item.padding}
+            min={0}
+            onChange={(padding) => set(item, 'padding', { padding, h: measureTextHeight({ ...item, padding }) })}
+          />
+        )}
+      </FieldGrid>
+    </Section>
+  );
+}
+
+/** Size, alignment and colour of the item's text. */
+function TypographySection({ item }: { item: Item }) {
+  if (item.type === 'text') {
+    return (
+      <Section title="Typography">
+        <FieldGrid>
+          <NumberField
+            prefix={<TextAa size={12} />}
+            label="Font size"
+            value={item.fontSize}
+            min={4}
+            max={400}
+            onChange={(fontSize) => set(item, 'fontSize', { fontSize, h: measureTextHeight({ ...item, fontSize }) })}
+          />
+          <Segmented
+            value={item.align}
+            options={[
+              { value: 'left', label: 'Left', icon: <TextAlignLeft size={16} /> },
+              { value: 'center', label: 'Center', icon: <TextAlignCenter size={16} /> },
+              { value: 'right', label: 'Right', icon: <TextAlignRight size={16} /> },
+            ]}
+            onChange={(align) => set(item, 'align', { align })}
+          />
+        </FieldGrid>
+        <Row label="Color">
+          <ColorField value={item.color} onChange={(color) => set(item, 'color', { color })} />
+        </Row>
+      </Section>
+    );
+  }
+  if (item.type === 'link') {
+    return (
+      <Section title="Typography">
+        <Row label="Color">
+          <ColorField value={item.color} onChange={(color) => set(item, 'color', { color })} />
+        </Row>
+      </Section>
+    );
+  }
+  return null;
+}
+
+function OpacityRow({ item }: { item: Item }) {
+  return (
+    <Row label="Opacity">
+      <NumberField
+        prefix={<CircleHalf size={12} />}
+        label="Opacity"
+        value={Math.round(item.opacity * 100)}
+        min={0}
+        max={100}
+        suffix="%"
+        onChange={(o) => set(item, 'opacity', { opacity: o / 100 })}
+      />
+    </Row>
+  );
+}
+
+function WeightField({ item, value, min }: { item: Item; value: number; min: number }) {
+  return (
+    <NumberField
+      prefix={<WeightGlyph />}
+      label="Stroke width"
+      value={value}
+      min={min}
+      step={0.5}
+      onChange={(strokeWidth) => set(item, 'strokeWidth', { strokeWidth } as Partial<Item>)}
+    />
+  );
+}
+
+/** How the item is painted: fill, stroke and opacity. */
+function AppearanceSection({ item }: { item: Item }) {
+  switch (item.type) {
+    case 'text':
+    case 'link':
+      return (
+        <Section title="Appearance">
+          <Row label="Background">
+            <ColorField value={item.fill} allowNone={item.type === 'text'} onChange={(fill) => set(item, 'fill', { fill })} />
+          </Row>
+          <OpacityRow item={item} />
+        </Section>
+      );
     case 'shape':
       return (
-        <Section title="Shape">
-          <Row label="Shape">
-            <Segmented
-              value={item.shape}
-              options={[
-                { value: 'rect', label: 'Rectangle' },
-                { value: 'ellipse', label: 'Ellipse' },
-              ]}
-              onChange={(shape) => set(item, 'shape', { shape })}
-            />
-          </Row>
+        <Section title="Appearance">
           <Row label="Fill">
             <ColorField value={item.fill} allowNone onChange={(fill) => set(item, 'fill', { fill })} />
           </Row>
@@ -295,47 +432,34 @@ function TypeSection({ item }: { item: Item }) {
             <ColorField value={item.stroke} allowNone onChange={(stroke) => set(item, 'stroke', { stroke })} />
           </Row>
           <Row label="Stroke width">
-            <NumberField value={item.strokeWidth} min={0} step={0.5} onChange={(strokeWidth) => set(item, 'strokeWidth', { strokeWidth })} />
+            <WeightField item={item} value={item.strokeWidth} min={0} />
           </Row>
-          {item.shape === 'rect' && (
-            <Row label="Radius">
-              <NumberField value={item.radius} min={0} onChange={(radius) => set(item, 'radius', { radius })} />
-            </Row>
-          )}
+          <OpacityRow item={item} />
         </Section>
       );
-    case 'arrow': {
-      const heads = [
-        { value: 'none' as const, label: 'None' },
-        { value: 'arrow' as const, label: 'Arrow' },
-        { value: 'dot' as const, label: 'Dot' },
-      ];
-      const { a, b } = arrowEnds(item);
-      const len = Math.round(Math.hypot(b.x - a.x, b.y - a.y));
+    case 'path':
       return (
-        <>
-        <Section title={itemLabel(item)}>
-          <Row label="Length">
-            <NumberField
-              value={len}
-              min={1}
-              onChange={(l) => {
-                const k = l / (len || 1);
-                set(item, 'length', arrowFromEnds({ ...item, end: { point: item.end.point } }, a, { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k }));
-              }}
-            />
+        <Section title="Appearance">
+          <Row label="Fill">
+            <ColorField value={item.fill} allowNone onChange={(fill) => set(item, 'fill', { fill })} />
           </Row>
-          <Row label="Width">
-            <NumberField value={item.strokeWidth} min={0.5} step={0.5} onChange={(strokeWidth) => set(item, 'strokeWidth', { strokeWidth })} />
-          </Row>
-          <Row label="Color">
+          <Row label="Stroke">
             <ColorField value={item.color} onChange={(color) => set(item, 'color', { color })} />
           </Row>
-          <Row label="Start">
-            <Segmented value={item.startHead} options={heads} onChange={(startHead) => set(item, 'startHead', { startHead })} />
+          <Row label="Stroke width">
+            <WeightField item={item} value={item.strokeWidth} min={0} />
           </Row>
-          <Row label="End">
-            <Segmented value={item.endHead} options={heads} onChange={(endHead) => set(item, 'endHead', { endHead })} />
+          <OpacityRow item={item} />
+        </Section>
+      );
+    case 'arrow':
+      return (
+        <Section title="Appearance">
+          <Row label="Stroke">
+            <ColorField value={item.color} onChange={(color) => set(item, 'color', { color })} />
+          </Row>
+          <Row label="Stroke width">
+            <WeightField item={item} value={item.strokeWidth} min={0.5} />
           </Row>
           <Row label="Style">
             <Segmented
@@ -348,40 +472,17 @@ function TypeSection({ item }: { item: Item }) {
               onChange={(dash) => set(item, 'dash', { dash })}
             />
           </Row>
-          {!item.via?.length && (
-            <Row label="Curve">
-              <NumberField
-                value={item.bend}
-                onChange={(bend) => {
-                  const next = { ...item, bend };
-                  set(item, 'bend', arrowFromEnds(next, a, b));
-                }}
-              />
-            </Row>
-          )}
-          <Row label="Label">
-            <TextInput value={item.label} placeholder="then, cuts to…" onChange={(e) => set(item, 'label', { label: e.target.value })} />
-          </Row>
-          <ConnectionInfo arrow={item} />
-          <Hint>Drag the end handles onto items to connect them, or the middle dot to curve. Shift snaps.</Hint>
+          <OpacityRow item={item} />
         </Section>
-        <LinePointsSection arrow={item} />
-        </>
       );
-    }
     case 'stroke':
       return (
-        <Section title="Stroke">
-          <Row label="Width">
-            <NumberField
-              value={item.strokeWidth}
-              min={0.5}
-              step={0.5}
-              onChange={(strokeWidth) => set(item, 'strokeWidth', { strokeWidth })}
-            />
-          </Row>
-          <Row label="Color">
+        <Section title="Appearance">
+          <Row label="Stroke">
             <ColorField value={item.color} onChange={(color) => set(item, 'color', { color })} />
+          </Row>
+          <Row label="Stroke width">
+            <WeightField item={item} value={item.strokeWidth} min={0.5} />
           </Row>
           <Row label="Smoothing">
             <NumberField
@@ -392,12 +493,41 @@ function TypeSection({ item }: { item: Item }) {
               onChange={(v) => set(item, 'smoothing', { smoothing: v / 100 })}
             />
           </Row>
+          <OpacityRow item={item} />
           <Hint>{item.points.length} sampled points</Hint>
         </Section>
       );
-    case 'path':
-      return <PathSection path={item} />;
+    default:
+      return (
+        <Section title="Appearance">
+          <OpacityRow item={item} />
+        </Section>
+      );
   }
+}
+
+/** Where a line starts and ends: heads, what it connects, and its label. */
+function EndsSection({ arrow }: { arrow: ArrowItem }) {
+  const heads = [
+    { value: 'none' as const, label: 'None' },
+    { value: 'arrow' as const, label: 'Arrow' },
+    { value: 'dot' as const, label: 'Dot' },
+  ];
+  return (
+    <Section title="Ends">
+      <Row label="Start">
+        <Segmented value={arrow.startHead} options={heads} onChange={(startHead) => set(arrow, 'startHead', { startHead })} />
+      </Row>
+      <Row label="End">
+        <Segmented value={arrow.endHead} options={heads} onChange={(endHead) => set(arrow, 'endHead', { endHead })} />
+      </Row>
+      <Row label="Label">
+        <TextInput value={arrow.label} placeholder="then, cuts to…" onChange={(e) => set(arrow, 'label', { label: e.target.value })} />
+      </Row>
+      <ConnectionInfo arrow={arrow} />
+      <Hint>Drag the end handles onto items to connect them, or the middle dot to curve. Shift snaps.</Hint>
+    </Section>
+  );
 }
 
 /** Extra points on a line or arrow: add them with the mouse and drag them anywhere. */
@@ -493,18 +623,6 @@ function PathSection({ path }: { path: PathItem }) {
         </ButtonRow>
         <Row label="Closed">
           <Toggle value={path.closed} onChange={(closed) => set(path, 'closed', { closed })} />
-        </Row>
-        <Row label="Radius">
-          <NumberField value={path.cornerRadius} min={0} onChange={(cornerRadius) => set(path, 'cornerRadius', { cornerRadius })} />
-        </Row>
-        <Row label="Width">
-          <NumberField value={path.strokeWidth} min={0} step={0.5} onChange={(strokeWidth) => set(path, 'strokeWidth', { strokeWidth })} />
-        </Row>
-        <Row label="Stroke">
-          <ColorField value={path.color} onChange={(color) => set(path, 'color', { color })} />
-        </Row>
-        <Row label="Fill">
-          <ColorField value={path.fill} allowNone onChange={(fill) => set(path, 'fill', { fill })} />
         </Row>
         <Button
           block

@@ -33,6 +33,23 @@ const problems = (page: Page) =>
     return out;
   });
 
+/** Which section each field lives in, so settings stay grouped by what they change. */
+const groups = (page: Page) =>
+  page.evaluate(() =>
+    Object.fromEntries(
+      [...document.querySelectorAll<HTMLElement>('.inspector section')].slice(0, 4).map((sec) => [
+        sec.querySelector('.ui-section-head h3')?.textContent ?? '',
+        [...sec.querySelectorAll<HTMLElement>('input[aria-label], textarea[aria-label]')].map((el) => el.getAttribute('aria-label')),
+      ]),
+    ),
+  );
+const TEXT_GROUPS = {
+  Text: ['Text'],
+  Layout: ['X', 'Y', 'Width', 'Height', 'Rotation', 'Corner radius', 'Padding'],
+  Typography: ['Font size', 'Hex colour'],
+  Appearance: ['Hex colour', 'Opacity'],
+};
+
 describe('settings sidebar', () => {
   for (const theme of ['night', 'day'])
     it(`has no clipped or overflowing controls (${theme})`, async () => {
@@ -55,6 +72,8 @@ describe('settings sidebar', () => {
           await selectByFrame(page, item.frame);
           await page.locator('.inspector section').first().waitFor();
           expect(await problems(page), `${item.type} panel`).toEqual([]);
+          if (process.env.ICS_SHOTS) await page.locator('.inspector').screenshot({ path: `${process.env.ICS_SHOTS}/insp-${theme}-${item.type}.png` });
+          if (item.type === 'text') expect(await groups(page)).toEqual(TEXT_GROUPS);
         }
       } finally {
         await ctx.close();
