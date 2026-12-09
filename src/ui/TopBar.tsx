@@ -3,7 +3,6 @@ import { actions, useEditor } from '../store/store';
 import {
   ArrowClockwise,
   ArrowCounterClockwise,
-  CaretDown,
   Compass,
   DownloadSimple,
   Keyboard,
@@ -110,7 +109,6 @@ function BoardMenu({ onRename }: { onRename: () => void }) {
     <div className="board-menu" ref={ref}>
       <button type="button" className={`board-menu-btn ${open ? 'open' : ''}`} onClick={() => setOpen(!open)} aria-label="Board menu" aria-expanded={open}>
         <Compass size={18} weight="fill" className="brand-mark" />
-        <CaretDown size={11} weight="bold" />
       </button>
       {open && (
         <div className="popup down" role="menu">

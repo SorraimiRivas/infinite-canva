@@ -11,8 +11,8 @@ import { isMobile } from '../store/uiState';
 import { Toggle } from './fields';
 import { onThemeChange } from '../theme/theme';
 
-const MAP_W = 226;
-const MAP_H = 140;
+const MAP_W = 222;
+const MAP_H = 138;
 
 /** World rect the minimap shows: all content plus the current view. */
 function mapWorld(board: Board, cam: Camera): Rect {
@@ -38,10 +38,10 @@ export function MapPanel() {
   return (
     <div className={`map-panel ${open ? 'open' : ''}`}>
       <button type="button" className="map-head" onClick={() => setOpen(!open)} title={open ? 'Hide map' : 'Show map'}>
-        <MapTrifold size={16} weight="duotone" />
-        <span>Map</span>
-        <span className="muted small">{list.length ? `${list.length} area${list.length === 1 ? '' : 's'}` : ''}</span>
-        {open ? <CaretDown size={12} /> : <CaretUp size={12} />}
+        <MapTrifold size={16} weight="duotone" aria-label="Map" />
+        <span className="map-label">Map</span>
+        <span className="muted small map-count">{list.length ? `${list.length} area${list.length === 1 ? '' : 's'}` : ''}</span>
+        <span className="map-caret">{open ? <CaretDown size={12} /> : <CaretUp size={12} />}</span>
       </button>
       {open && (
         <>

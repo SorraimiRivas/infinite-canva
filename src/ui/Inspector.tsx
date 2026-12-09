@@ -181,7 +181,7 @@ function TypeSection({ item }: { item: Item }) {
     case 'video':
       return (
         <Section title="Appearance">
-          <Row label="Corner radius">
+          <Row label="Radius">
             <NumberField value={item.radius} min={0} onChange={(radius) => set(item, 'radius', { radius })} />
           </Row>
           {item.type === 'gif' && (
@@ -248,7 +248,7 @@ function TypeSection({ item }: { item: Item }) {
               onChange={(padding) => set(item, 'padding', { padding, h: measureTextHeight({ ...item, padding }) })}
             />
           </Row>
-          <Row label="Corner radius">
+          <Row label="Radius">
             <NumberField value={item.radius} min={0} onChange={(radius) => set(item, 'radius', { radius })} />
           </Row>
         </Section>
@@ -281,7 +281,7 @@ function TypeSection({ item }: { item: Item }) {
           <Row label="Text color">
             <ColorField value={item.color} onChange={(color) => set(item, 'color', { color })} />
           </Row>
-          <Row label="Corner radius">
+          <Row label="Radius">
             <NumberField value={item.radius} min={0} onChange={(radius) => set(item, 'radius', { radius })} />
           </Row>
           <a className="btn block" href={item.url} target="_blank" rel="noreferrer noopener">
@@ -313,7 +313,7 @@ function TypeSection({ item }: { item: Item }) {
             <NumberField value={item.strokeWidth} min={0} step={0.5} onChange={(strokeWidth) => set(item, 'strokeWidth', { strokeWidth })} />
           </Row>
           {item.shape === 'rect' && (
-            <Row label="Corner radius">
+            <Row label="Radius">
               <NumberField value={item.radius} min={0} onChange={(radius) => set(item, 'radius', { radius })} />
             </Row>
           )}
@@ -447,7 +447,7 @@ function PathSection({ path }: { path: PathItem }) {
         <Row label="Closed">
           <Toggle value={path.closed} onChange={(closed) => set(path, 'closed', { closed })} />
         </Row>
-        <Row label="Corner radius">
+        <Row label="Radius">
           <NumberField value={path.cornerRadius} min={0} onChange={(cornerRadius) => set(path, 'cornerRadius', { cornerRadius })} />
         </Row>
         <Row label="Width">

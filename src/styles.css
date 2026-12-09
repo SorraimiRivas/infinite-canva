@@ -2423,3 +2423,89 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
     overflow: auto;
   }
 }
+
+/* ───────── Polish pass: one rhythm for floating chrome ─────────
+   Floating cards (dock, zoom, map) share one height (46px = 36px tool + 4px inset),
+   one radius, one 16px edge gap and an 8px gap between stacked cards.
+   Inside cards, content sits 8px from the border and text starts 12px in. */
+.board-menu-btn {
+  width: var(--control-h);
+  justify-content: center;
+  padding: 0;
+}
+.zoom-cluster {
+  height: 46px;
+  padding: 4px;
+  border-radius: var(--radius-md);
+}
+.zoom-cluster .tool.sm.zoom-label {
+  height: 36px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+}
+@media (min-width: 761px) {
+  .map-panel {
+    bottom: 70px;
+  }
+}
+.map-head {
+  height: 40px;
+  padding: 0 8px 0 12px;
+}
+.map-panel .minimap {
+  margin: 0 8px;
+}
+.map-panel .legend {
+  padding: 4px;
+}
+.legend-row {
+  padding: 4px 8px;
+  min-height: 30px;
+}
+.map-panel .map-empty {
+  padding: 8px 12px;
+  margin: 0;
+}
+.grouping {
+  padding: 10px 12px 12px;
+}
+.inspector header {
+  padding: 0 8px 0 12px;
+}
+@media (pointer: coarse) {
+  .workspace:not(.mobile) .map-panel {
+    bottom: 78px;
+  }
+  .zoom-cluster {
+    height: 54px;
+  }
+  .zoom-cluster .tool.sm.zoom-label {
+    height: 44px;
+  }
+}
+@media (max-width: 760px) {
+  /* Map and zoom: matching 40px pills in the top corners. */
+  .map-panel:not(.open) .map-head,
+  .zoom-cluster {
+    height: 40px;
+  }
+  .zoom-cluster {
+    padding: 2px;
+  }
+  .zoom-cluster .tool.sm.zoom-label {
+    height: 34px;
+  }
+  /* Collapsed on a phone, the map is a plain 40px icon button. */
+  .map-panel:not(.open) .map-head {
+    width: 40px;
+    padding: 0;
+    justify-content: center;
+  }
+  .map-panel:not(.open) .map-head :is(.map-label, .map-count, .map-caret) {
+    display: none;
+  }
+}
+
+.map-caret {
+  display: inline-flex;
+}

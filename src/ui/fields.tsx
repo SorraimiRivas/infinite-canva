@@ -1,3 +1,4 @@
+import { canvasInk, canvasShapeFill, canvasShapeStroke, useTheme } from '../theme/theme';
 import { useEffect, useState, type ReactNode } from 'react';
 
 export function Row({ label, children, wide }: { label: string; children: ReactNode; wide?: boolean }) {
@@ -75,12 +76,15 @@ export function ColorField({
   allowNone?: boolean;
 }) {
   const none = value === 'transparent';
+  // Default colours render in theme colours on the canvas; show what you actually see.
+  useTheme((s) => s.theme);
+  const shown = none ? value : canvasShapeStroke(canvasShapeFill(canvasInk(value)));
   return (
     <span className="color">
-      <label className={`swatch-input ${none ? 'none' : ''}`} style={none ? undefined : { background: value }} title="Pick a colour">
-        <input type="color" value={none ? '#ffffff' : value} onChange={(e) => onChange(e.target.value)} />
+      <label className={`swatch-input ${none ? 'none' : ''}`} style={none ? undefined : { background: shown }} title="Pick a colour">
+        <input type="color" value={none ? '#ffffff' : shown} onChange={(e) => onChange(e.target.value)} />
       </label>
-      <span className="mono">{none ? 'None' : value.replace('#', '').toUpperCase()}</span>
+      <span className="mono">{none ? 'None' : shown.replace('#', '').toUpperCase()}</span>
       {allowNone && (
         <button type="button" className={`chip ${none ? 'on' : ''}`} onClick={() => onChange(none ? '#ffffff' : 'transparent')}>
           None
