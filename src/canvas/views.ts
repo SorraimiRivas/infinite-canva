@@ -16,7 +16,7 @@ import type {
 } from '../model/types';
 import { domainOf } from '../model/factory';
 import { VGraphics } from './vgraphics';
-import { arrowControl, arrowPolyline, isZero, len, lerp, mul, quadAt, sub } from '../model/curves';
+import { arrowControl, arrowPoints, isZero, len, lerp, mul, pointAlong, quadAt, sub } from '../model/curves';
 import getStroke from 'perfect-freehand';
 import { gifSource, imageTexture, videoElement } from './media';
 import { FONT_FAMILY, linkMetaStyle, linkTitleStyle, textStyleFor } from './textStyle';
@@ -424,7 +424,7 @@ export class ArrowView extends ItemView<ArrowItem> {
     const b = item.end.point;
     const w = item.strokeWidth;
     const head = 6 + w * 2.2;
-    const pts = arrowPolyline(a, b, item.bend, 32);
+    const pts = arrowPoints(item, a, b, { x: 0, y: 0 }, 32);
     // Tangents at the ends for the heads.
     const tA = sub(pts[0], pts[1]);
     const tB = sub(pts[pts.length - 1], pts[pts.length - 2]);
@@ -460,7 +460,7 @@ export class ArrowView extends ItemView<ArrowItem> {
     this.labelBg.clear();
     this.label.visible = !!item.label;
     if (item.label) {
-      const mid = item.bend ? quadAt(a, arrowControl(a, b, item.bend), b, 0.5) : lerp(a, b, 0.5);
+      const mid = item.via?.length ? pointAlong(pts, 0.5) : item.bend ? quadAt(a, arrowControl(a, b, item.bend), b, 0.5) : lerp(a, b, 0.5);
       const pw = this.label.width + 14;
       const ph = this.label.height + 6;
       this.labelBg.roundRect(mid.x - pw / 2, mid.y - ph / 2, pw, ph, ph / 2).fill('#ffffff').stroke({ width: 1, color: item.color, alpha: 0.35 });

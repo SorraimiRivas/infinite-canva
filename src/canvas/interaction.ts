@@ -3,8 +3,16 @@ import { aabb, rectFromPoints, rectsIntersect, unionRects, type Rect } from '../
 import { arrowEnds, newId } from '../model/factory';
 import type { ArrowItem, PathItem } from '../model/types';
 import {
+  arrowInsertHandles,
   arrowMidHandle,
+  deleteArrowPoint,
   deleteNode,
+  insertArrowPoint,
+  lineEdit,
+  nearestArrowSegment,
+  setLineEdit,
+  startArrowPointDrag,
+  startArrowPointInsert,
   editPath,
   finishPen,
   hints,
@@ -21,7 +29,7 @@ import {
   startStroke,
   type ToolGesture,
 } from './tools';
-import { arrowFromEnds, pathNodesWorld } from '../model/curves';
+import { arrowFromEnds, arrowViaWorld, pathNodesWorld } from '../model/curves';
 import { assetDragType, componentDragType, placeAsset, placeComponent, type ComponentId } from './insert';
 import { actions, checkpoint, editor } from '../store/store';
 import { CORNERS, HANDLE, handlePositions, keepsAspect, rotateHandle, type Renderer } from './renderer';
@@ -95,7 +103,11 @@ export class Interaction {
       editor.subscribe((s, prev) => {
         if (s.tool !== prev.tool && prev.tool === 'pen' && pen.draftId) finishPen();
         if (s.tool !== prev.tool) this.setCursor(this.toolCursor());
+        // Point editing on a line ends when it is no longer the only selection.
+        const le = lineEdit.getState().id;
+        if (le && s.selection !== prev.selection && !(s.selection.length === 1 && s.selection[0] === le)) setLineEdit(null);
       }),
+      lineEdit.subscribe(() => this.requestOverlay()),
     );
   }
 
@@ -158,6 +170,8 @@ export class Interaction {
     | { kind: 'groupResize'; sx: number; sy: number; bounds: Rect }
     | { kind: 'endpoint'; item: ArrowItem; end: 'start' | 'end' }
     | { kind: 'bend'; item: ArrowItem }
+    | { kind: 'arrowPoint'; item: ArrowItem; index: number }
+    | { kind: 'arrowInsert'; item: ArrowItem; seg: number; at: Vec2 }
     | null {
     const sel = this.selectedItems();
     const near = (w: Vec2) => {
@@ -171,7 +185,12 @@ export class Interaction {
         const { a, b } = arrowEnds(it);
         if (near(b)) return { kind: 'endpoint', item: it, end: 'end' };
         if (near(a)) return { kind: 'endpoint', item: it, end: 'start' };
-        if (near(arrowMidHandle(it))) return { kind: 'bend', item: it };
+        const via = arrowViaWorld(it);
+        for (let i = 0; i < via.length; i++) if (near(via[i])) return { kind: 'arrowPoint', item: it, index: i };
+        if (lineEdit.getState().id === it.id) {
+          const ins = arrowInsertHandles(it);
+          for (let i = 0; i < ins.length; i++) if (near(ins[i])) return { kind: 'arrowInsert', item: it, seg: i, at: ins[i] };
+        } else if (!via.length && near(arrowMidHandle(it))) return { kind: 'bend', item: it };
         return null;
       }
       if (near(rotateHandle(it, this.state().camera.zoom))) return { kind: 'rotate', item: it };
@@ -288,6 +307,14 @@ export class Interaction {
     }
     if (h?.kind === 'bend') {
       this.tg = startBendDrag(h.item);
+      return;
+    }
+    if (h?.kind === 'arrowPoint') {
+      this.tg = startArrowPointDrag(h.item, h.index);
+      return;
+    }
+    if (h?.kind === 'arrowInsert') {
+      this.tg = startArrowPointInsert(h.item, h.seg, h.at);
       return;
     }
     if (h?.kind === 'rotate') {
@@ -546,6 +573,17 @@ export class Interaction {
       return;
     }
     if (hit?.type === 'arrow' && !hit.locked) {
+      if (lineEdit.getState().id === hit.id) {
+        // Editing points: double-click a point to remove it, or the line to add one right there.
+        const h = this.hitHandle(this.local(e));
+        if (h?.kind === 'arrowPoint') deleteArrowPoint(hit, h.index);
+        else if (!h) {
+          const seg = nearestArrowSegment(hit, p);
+          actions.updateItems([hit.id], insertArrowPoint(hit, seg, p));
+          lineEdit.setState({ index: seg });
+        }
+        return;
+      }
       actions.select([hit.id]);
       actions.setEditing(hit.id);
       return;
@@ -702,6 +740,14 @@ export class Interaction {
     if (mod) return;
 
     const ep = this.editingPath();
+    const le = lineEdit.getState();
+    const leItem = le.id ? s.board.items[le.id] : undefined;
+    if (leItem?.type === 'arrow' && (k === 'delete' || k === 'backspace' || k === 'escape' || k === 'enter')) {
+      e.preventDefault();
+      if (k === 'escape' || k === 'enter') setLineEdit(null);
+      else if (le.index !== null) deleteArrowPoint(leItem, le.index);
+      return;
+    }
     if (k === 'delete' || k === 'backspace') {
       e.preventDefault();
       if (ep && s.nodeId) deleteNode(ep, s.nodeId);

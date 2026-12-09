@@ -35,6 +35,8 @@ export interface ItemSummary {
   from?: Id;
   to?: Id;
   label?: string;
+  /** Extra points a line passes through, in world space (get_item only). */
+  points?: [number, number][];
 }
 
 function areaNames(board: Board, it: Item) {
@@ -58,6 +60,7 @@ export function summarize(board: Board, it: Item, full = false): ItemSummary {
     if (it.start.itemId) s.from = it.start.itemId;
     if (it.end.itemId) s.to = it.end.itemId;
     if (it.label) s.label = it.label;
+    if (full && it.via?.length) s.points = it.via.map((v) => [r0(it.x + v.x), r0(it.y + v.y)]);
   }
   if (it.tags.length) s.tags = it.tags;
   const areas = areaNames(board, it);

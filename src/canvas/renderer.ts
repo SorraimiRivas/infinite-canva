@@ -2,8 +2,8 @@ import { Application, Container, Graphics, Rectangle, Text } from 'pixi.js';
 import { canvasTheme } from '../theme/theme';
 import { groupingOf, territoryShape } from '../model/territories';
 import type { Board, Camera, Id, Item, PathItem, Vec2 } from '../model/types';
-import { add, arrowPolyline, pathNodesWorld, pathPolyline, resolveArrowEnds } from '../model/curves';
-import { arrowMidHandle } from './tools';
+import { add, arrowPoints, arrowViaWorld, pathNodesWorld, pathPolyline, resolveArrowEnds } from '../model/curves';
+import { arrowInsertHandles, arrowMidHandle, lineEdit } from './tools';
 import { aabb, corners, unionRects, type Rect } from '../model/geometry';
 import { createView, type ItemView } from './views';
 import { arrowEnds } from '../model/factory';
@@ -197,7 +197,7 @@ export class Renderer {
       const ea = it.end.itemId && areaOf.get(it.end.itemId);
       if (!sa || !ea || sa === ea) continue;
       const { a, b } = resolveArrowEnds(it, board.items);
-      const pts = arrowPolyline(a, b, it.bend);
+      const pts = arrowPoints(it, a, b);
       let carry = 0;
       for (let i = 0; i + 1 < pts.length; i++) {
         const p = pts[i];
@@ -390,9 +390,10 @@ export class Renderer {
     const outline = (it: Item, width: number, alpha: number) => {
       if (it.type === 'arrow') {
         const { a, b } = arrowEnds(it);
-        const sa = toS(a);
-        const sb = toS(b);
-        g.moveTo(sa.x, sa.y).lineTo(sb.x, sb.y).stroke({ width: width + 2, color: canvasTheme.selection, alpha: alpha * 0.5 });
+        const pts = arrowPoints(it, a, b).map(toS);
+        g.moveTo(pts[0].x, pts[0].y);
+        for (const q of pts.slice(1)) g.lineTo(q.x, q.y);
+        g.stroke({ width: width + 2, color: canvasTheme.selection, alpha: alpha * 0.5 });
         return;
       }
       const c = corners(it).map(toS);
@@ -421,9 +422,35 @@ export class Renderer {
       if (it.type === 'arrow') {
         if (s.showHandles && !it.locked) {
           const { a, b } = arrowEnds(it);
+          const via = arrowViaWorld(it).map(toS);
+          const le = lineEdit.getState();
+          const editingPoints = le.id === it.id;
+          if (editingPoints && via.length) {
+            // Thin guide through the control points, like a pen path's handles.
+            const ctrl = [toS(a), ...via, toS(b)];
+            g.moveTo(ctrl[0].x, ctrl[0].y);
+            for (const q of ctrl.slice(1)) g.lineTo(q.x, q.y);
+            g.stroke({ width: 1, color: canvasTheme.selection, alpha: 0.35 });
+          }
           for (const p of [toS(a), toS(b)]) g.circle(p.x, p.y, HANDLE / 2 + 1).fill(0xffffff).stroke({ width: 1.5, color: canvasTheme.selection });
-          const m = toS(arrowMidHandle(it));
-          g.circle(m.x, m.y, HANDLE / 2 - 0.5).fill(canvasTheme.selection).stroke({ width: 1.5, color: 0xffffff });
+          via.forEach((q, i) => {
+            const on = editingPoints && le.index === i;
+            g.rect(q.x - HANDLE / 2, q.y - HANDLE / 2, HANDLE, HANDLE)
+              .fill(on ? canvasTheme.selection : 0xffffff)
+              .stroke({ width: 1.5, color: on ? 0xffffff : canvasTheme.selection });
+          });
+          if (editingPoints) {
+            // "+" handles: drag one out to add a point there.
+            for (const h of arrowInsertHandles(it).map(toS)) {
+              const r = HANDLE / 2;
+              g.circle(h.x, h.y, r).fill({ color: 0xffffff, alpha: 0.9 }).stroke({ width: 1, color: canvasTheme.selection, alpha: 0.8 });
+              g.moveTo(h.x - r * 0.55, h.y).lineTo(h.x + r * 0.55, h.y).moveTo(h.x, h.y - r * 0.55).lineTo(h.x, h.y + r * 0.55);
+              g.stroke({ width: 1.25, color: canvasTheme.selection });
+            }
+          } else if (!via.length) {
+            const m = toS(arrowMidHandle(it));
+            g.circle(m.x, m.y, HANDLE / 2 - 0.5).fill(canvasTheme.selection).stroke({ width: 1.5, color: 0xffffff });
+          }
         }
       } else if (s.showHandles && !it.locked && s.editingId !== it.id) {
         for (const h of handlePositions(it)) {

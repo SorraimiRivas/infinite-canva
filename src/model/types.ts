@@ -140,6 +140,14 @@ export interface ArrowItem extends BaseItem {
   endHead: 'none' | 'arrow' | 'dot';
   /** Label drawn on the arrow, e.g. "then", "transitions to". */
   label: string;
+  /**
+   * Extra points the line passes through, between start and end, relative to
+   * (x, y) like the end points. They stay where they are when connected items
+   * move. When present, `bend` is not used.
+   */
+  via?: Vec2[];
+  /** With `via` points: a smooth curve through them instead of straight segments. */
+  curved?: boolean;
 }
 
 /** Step 2: freehand strokes. Points are [x, y, pressure] relative to (x, y). */

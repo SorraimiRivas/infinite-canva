@@ -1,7 +1,7 @@
 import { openShortcuts, toggleBoardPanel } from '../store/uiState';
 import type { ArrowItem, Item, PathItem, Source } from '../model/types';
 import { arrowFromEnds, autoHandles, pathFromWorld, pathNodesWorld, resamplePathNodes } from '../model/curves';
-import { deleteNode, editPath, setNodeKind } from '../canvas/tools';
+import { addArrowPoint, clearArrowPoints, deleteArrowPoint, deleteNode, editPath, setLineEdit, setNodeKind, useLineEdit } from '../canvas/tools';
 import { arrowEnds, createSource, domainOf, guessSourceKind, newId, normalizeUrl } from '../model/factory';
 import { measureTextHeight } from '../canvas/textStyle';
 import { actions, editor, useEditor } from '../store/store';
@@ -328,6 +328,7 @@ function TypeSection({ item }: { item: Item }) {
       const { a, b } = arrowEnds(item);
       const len = Math.round(Math.hypot(b.x - a.x, b.y - a.y));
       return (
+        <>
         <Section title={itemLabel(item)}>
           <Row label="Length">
             <NumberField
@@ -362,21 +363,25 @@ function TypeSection({ item }: { item: Item }) {
               onChange={(dash) => set(item, 'dash', { dash })}
             />
           </Row>
-          <Row label="Curve">
-            <NumberField
-              value={item.bend}
-              onChange={(bend) => {
-                const next = { ...item, bend };
-                set(item, 'bend', arrowFromEnds(next, a, b));
-              }}
-            />
-          </Row>
+          {!item.via?.length && (
+            <Row label="Curve">
+              <NumberField
+                value={item.bend}
+                onChange={(bend) => {
+                  const next = { ...item, bend };
+                  set(item, 'bend', arrowFromEnds(next, a, b));
+                }}
+              />
+            </Row>
+          )}
           <Row label="Label">
             <input className="field" value={item.label} placeholder="then, cuts to…" onChange={(e) => set(item, 'label', { label: e.target.value })} />
           </Row>
           <ConnectionInfo arrow={item} />
           <p className="muted small">Drag the end handles onto items to connect them, or the middle dot to curve. Shift snaps.</p>
         </Section>
+        <LinePointsSection arrow={item} />
+        </>
       );
     }
     case 'stroke':
@@ -408,6 +413,67 @@ function TypeSection({ item }: { item: Item }) {
     case 'path':
       return <PathSection path={item} />;
   }
+}
+
+/** Extra points on a line or arrow: add them with the mouse and drag them anywhere. */
+function LinePointsSection({ arrow }: { arrow: ArrowItem }) {
+  const editing = useLineEdit((s) => s.id === arrow.id);
+  const index = useLineEdit((s) => s.index);
+  const count = arrow.via?.length ?? 0;
+  return (
+    <Section title="Points">
+      <Row label="Points">
+        <span className="muted">{count ? `${count} added` : 'None yet'}</span>
+      </Row>
+      <button
+        type="button"
+        className={`btn block ${editing ? 'primary' : ''}`}
+        aria-pressed={editing}
+        onClick={() => setLineEdit(editing ? null : arrow.id)}
+        title="Show handles to add points and drag them anywhere on the line"
+      >
+        <BezierCurve size={16} />
+        {editing ? 'Done editing points' : 'Edit points'}
+      </button>
+      {count > 0 && (
+        <Row label="Through points">
+          <Segmented
+            value={arrow.curved ? 'curved' : 'straight'}
+            options={[
+              { value: 'straight', label: 'Straight' },
+              { value: 'curved', label: 'Curved' },
+            ]}
+            onChange={(v) => set(arrow, 'curved', { curved: v === 'curved' })}
+          />
+        </Row>
+      )}
+      {editing && (
+        <>
+          <div className="btn-row">
+            <button type="button" className="btn" onClick={() => addArrowPoint(arrow)} title="Add a point in the middle of the longest segment">
+              <Plus size={14} /> Add point
+            </button>
+            {index !== null && index < count && (
+              <button type="button" className="btn danger" onClick={() => deleteArrowPoint(arrow, index)}>
+                <Trash size={14} /> Delete point
+              </button>
+            )}
+          </div>
+          {count > 0 && (
+            <button type="button" className="btn block" onClick={() => clearArrowPoints(arrow)}>
+              Remove all points
+            </button>
+          )}
+          <ul className="tips">
+            <li>Drag a + handle to pull a new point out of the line, or double-click the line to add one right there.</li>
+            <li>Drag points anywhere. Shift keeps 15° steps from the previous point.</li>
+            <li>Double-click a point or press Delete to remove it. Esc or Enter finishes.</li>
+          </ul>
+        </>
+      )}
+      {!editing && count > 0 && <p className="muted small">Drag the square handles on the canvas to move points.</p>}
+    </Section>
+  );
 }
 
 function PathSection({ path }: { path: PathItem }) {
