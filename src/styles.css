@@ -2245,3 +2245,19 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
 .map-caret {
   display: inline-flex;
 }
+
+/* Closed, the map is a compact button, not a bar as wide as the open panel. */
+@media (min-width: 761px) {
+  .map-panel:not(.open) {
+    width: auto;
+  }
+  .map-panel:not(.open) .map-head {
+    height: 32px;
+    padding: 0 10px;
+    gap: 6px;
+    font-size: 12px;
+  }
+  .map-panel:not(.open) .map-count {
+    display: none;
+  }
+}
