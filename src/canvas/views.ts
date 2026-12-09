@@ -424,7 +424,7 @@ export class ArrowView extends ItemView<ArrowItem> {
     const b = item.end.point;
     const w = item.strokeWidth;
     const head = 6 + w * 2.2;
-    const pts = arrowPoints(item, a, b, { x: 0, y: 0 }, 32);
+    const pts = arrowPoints(item, a, b, { x: 0, y: 0 });
     // Tangents at the ends for the heads.
     const tA = sub(pts[0], pts[1]);
     const tB = sub(pts[pts.length - 1], pts[pts.length - 2]);

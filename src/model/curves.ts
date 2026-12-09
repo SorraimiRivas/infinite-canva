@@ -103,22 +103,48 @@ export function arrowViaWorld(arrow: ArrowItem): Vec2[] {
   return (arrow.via ?? []).map((v) => ({ x: arrow.x + v.x, y: arrow.y + v.y }));
 }
 
-/** Centripetal-free (uniform) Catmull-Rom curve through `pts`. */
-export function catmullRom(pts: Vec2[], steps = 12): Vec2[] {
+/**
+ * How many straight pieces to cut a curved span of about `length` world units
+ * into. Enough that the facets stay invisible when zoomed far in: pieces are
+ * at most ~6 units long, with a floor for short, tight curves.
+ */
+export function curveSteps(length: number): number {
+  return Math.max(24, Math.min(240, Math.ceil(length / 6)));
+}
+
+/**
+ * Smooth curve through every point (centripetal Catmull-Rom, which does not
+ * overshoot or loop when the points are unevenly spaced). Each span is cut
+ * finely enough for its length; pass `steps` to force a count.
+ */
+export function catmullRom(pts: Vec2[], steps?: number): Vec2[] {
   if (pts.length < 3) return pts;
   const out: Vec2[] = [pts[0]];
+  const knot = (p: Vec2, q: Vec2) => Math.max(1e-6, Math.sqrt(len(sub(q, p))));
+  const mix = (p: Vec2, q: Vec2, ta: number, tb: number, t: number): Vec2 => {
+    const k = (t - ta) / (tb - ta);
+    return { x: p.x + (q.x - p.x) * k, y: p.y + (q.y - p.y) * k };
+  };
   for (let i = 0; i + 1 < pts.length; i++) {
-    const p0 = pts[Math.max(0, i - 1)];
     const p1 = pts[i];
     const p2 = pts[i + 1];
-    const p3 = pts[Math.min(pts.length - 1, i + 2)];
-    for (let k = 1; k <= steps; k++) {
-      const t = k / steps;
-      const t2 = t * t;
-      const t3 = t2 * t;
-      const f = (a: number, b: number, c: number, d: number) =>
-        0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
-      out.push({ x: f(p0.x, p1.x, p2.x, p3.x), y: f(p0.y, p1.y, p2.y, p3.y) });
+    if (len(sub(p2, p1)) < 1e-9) continue;
+    // Mirror the neighbour at the open ends so the curve leaves them naturally.
+    const p0 = i > 0 ? pts[i - 1] : sub(mul(p1, 2), p2);
+    const p3 = i + 2 < pts.length ? pts[i + 2] : sub(mul(p2, 2), p1);
+    const t0 = 0;
+    const t1 = t0 + knot(p0, p1);
+    const t2 = t1 + knot(p1, p2);
+    const t3 = t2 + knot(p2, p3);
+    const n = steps ?? curveSteps(len(sub(p2, p1)) * 1.3);
+    for (let k = 1; k <= n; k++) {
+      const t = t1 + ((t2 - t1) * k) / n;
+      const a1 = mix(p0, p1, t0, t1, t);
+      const a2 = mix(p1, p2, t1, t2, t);
+      const a3 = mix(p2, p3, t2, t3, t);
+      const b1 = mix(a1, a2, t0, t2, t);
+      const b2 = mix(a2, a3, t1, t3, t);
+      out.push(k === n ? p2 : mix(b1, b2, t1, t2, t));
     }
   }
   return out;
@@ -127,12 +153,14 @@ export function catmullRom(pts: Vec2[], steps = 12): Vec2[] {
 /**
  * The line an arrow draws, from `a` to `b` through its extra points (offset by
  * `origin`: the arrow's x, y for world space, zero for its local space).
+ * Every caller gets the same points, so the stroke, its selection outline and
+ * hit testing always agree.
  */
-export function arrowPoints(arrow: ArrowItem, a: Vec2, b: Vec2, origin: Vec2 = { x: arrow.x, y: arrow.y }, steps = 24): Vec2[] {
+export function arrowPoints(arrow: ArrowItem, a: Vec2, b: Vec2, origin: Vec2 = { x: arrow.x, y: arrow.y }): Vec2[] {
   const via = arrow.via ?? [];
-  if (!via.length) return arrowPolyline(a, b, arrow.bend, steps);
+  if (!via.length) return arrowPolyline(a, b, arrow.bend);
   const ctrl = [a, ...via.map((v) => add(v, origin)), b];
-  return arrow.curved ? catmullRom(ctrl, Math.max(4, Math.round(steps / 2))) : ctrl;
+  return arrow.curved ? catmullRom(ctrl) : ctrl;
 }
 
 /** Point a fraction `t` of the way along a polyline, by length. */
@@ -150,9 +178,10 @@ export function pointAlong(pts: Vec2[], t: number): Vec2 {
 }
 
 /** Polyline through the arrow's curve, in world space. */
-export function arrowPolyline(a: Vec2, b: Vec2, bend: number, steps = 24): Vec2[] {
+export function arrowPolyline(a: Vec2, b: Vec2, bend: number, steps?: number): Vec2[] {
   if (!bend) return [a, b];
   const c = arrowControl(a, b, bend);
+  steps ??= curveSteps(len(sub(c, a)) + len(sub(b, c)));
   return Array.from({ length: steps + 1 }, (_, i) => quadAt(a, c, b, i / steps));
 }
 
