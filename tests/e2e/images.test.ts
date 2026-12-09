@@ -83,7 +83,6 @@ describe('large pictures', () => {
       await page.waitForTimeout(500);
 
       // At 800% each stripe is 16 screen px: a sharp picture shows pure black and pure white.
-      if (process.env.ICS_SHOTS) await page.screenshot({ path: `${process.env.ICS_SHOTS}/img-zoom.png` });
       const c = await contrast(page, { x: spot.x - 40, y: spot.y - 4, width: 80, height: 8 });
       expect(c.min).toBeLessThan(40);
       expect(c.max).toBeGreaterThan(215);

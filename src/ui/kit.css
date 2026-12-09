@@ -513,3 +513,31 @@ a.ui-icon-button {
 .ui-button {
   white-space: nowrap;
 }
+
+/* Panel resize handle: a thin strip on the panel's inner edge. */
+.ui-resizer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 9px;
+  z-index: 8;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+.ui-resizer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 4px;
+  width: 1px;
+  background: transparent;
+  transition: background var(--dur-fast), box-shadow var(--dur-fast);
+}
+.ui-resizer:hover::after,
+.ui-resizer.dragging::after,
+.ui-resizer:focus-visible::after {
+  background: var(--accent);
+  box-shadow: 0 0 0 0.5px var(--accent);
+}

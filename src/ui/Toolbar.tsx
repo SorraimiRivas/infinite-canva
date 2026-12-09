@@ -14,8 +14,9 @@ import {
   Hand,
   ImageSquare,
   LinkSimple,
-  MagnifyingGlassMinus,
-  MagnifyingGlassPlus,
+  MapTrifold,
+  Minus,
+  Plus,
   Selection,
   TextT,
   UploadSimple,
@@ -38,6 +39,8 @@ import {
   type TextPresetId,
 } from '../store/toolPrefs';
 import type { ShapeKind } from '../model/types';
+import { stepZoom } from '../model/geometry';
+import { toggleMap, useMapState } from '../store/mapState';
 
 type Menu = 'move' | 'text' | 'shape' | 'arrow' | 'draw' | 'pen' | 'media' | 'link' | 'zoom' | null;
 const ICON = { size: 20 } as const;
@@ -56,6 +59,7 @@ function zoomAtCenter(factor: number) {
 export function Toolbar() {
   const tool = useEditor((s) => s.tool);
   const zoom = useEditor((s) => s.camera.zoom);
+  const mapOpen = useMapState((s) => s.open);
   const [menu, setMenu] = useState<Menu>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -188,18 +192,21 @@ export function Toolbar() {
         />
       </nav>
 
-      {/* Zoom */}
-      <div className="zoom-cluster">
+      {/* View bar: map and zoom together, as one bar like the dock */}
+      <div className="zoom-cluster" role="group" aria-label="View">
+        <button type="button" className={`tool sm ${mapOpen ? 'on' : ''}`} title={mapOpen ? 'Hide map' : 'Show map'} aria-label="Map" aria-pressed={mapOpen} onClick={toggleMap}>
+          <MapTrifold size={18} weight={mapOpen ? 'fill' : 'regular'} />
+        </button>
+        <span className="sep" />
+        <button type="button" className="tool sm" title="Zoom out 10%" aria-label="Zoom out" onClick={() => zoomAtCenter(stepZoom(zoom, -1) / zoom)}>
+          <Minus size={14} weight="bold" />
+        </button>
         <div className="tool-group">
-          <button type="button" className={`tool sm zoom-label ${menu === 'zoom' ? 'active' : ''}`} title="Zoom options" onClick={() => toggle('zoom')}>
+          <button type="button" className={`tool sm zoom-label ${menu === 'zoom' ? 'active' : ''}`} title="Zoom options" aria-label={`Zoom ${Math.round(zoom * 100)}%, options`} onClick={() => toggle('zoom')}>
             {Math.round(zoom * 100)}%
-            <CaretUp size={10} weight="bold" />
           </button>
           {menu === 'zoom' && (
             <div className="popup right">
-              <MenuItem icon={<MagnifyingGlassPlus size={18} />} label="Zoom in" hint="⌘+" onClick={() => zoomAtCenter(1.25)} />
-              <MenuItem icon={<MagnifyingGlassMinus size={18} />} label="Zoom out" hint="⌘−" onClick={() => zoomAtCenter(0.8)} />
-              <div className="menu-sep" />
               {[0.5, 1, 2].map((z) => (
                 <MenuItem key={z} label={`Zoom to ${z * 100}%`} hint={z === 1 ? '⌘0' : undefined} checked={Math.abs(zoom - z) < 0.005} onClick={() => (zoomAtCenter(z / zoom), setMenu(null))} />
               ))}
@@ -209,6 +216,9 @@ export function Toolbar() {
             </div>
           )}
         </div>
+        <button type="button" className="tool sm" title="Zoom in 10%" aria-label="Zoom in" onClick={() => zoomAtCenter(stepZoom(zoom, 1) / zoom)}>
+          <Plus size={14} weight="bold" />
+        </button>
       </div>
     </div>
   );

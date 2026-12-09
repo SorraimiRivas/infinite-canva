@@ -1,6 +1,6 @@
 /** Placing pictures: readable size for long thin ones, and full-resolution tiles for huge ones. */
 import { describe, expect, it } from 'vitest';
-import { placeSize, tileRects, TILE } from '../../src/model/geometry';
+import { placeSize, stepZoom, tileRects, TILE } from '../../src/model/geometry';
 
 describe('placed picture size', () => {
   it('fits ordinary pictures by their longest side', () => {
@@ -39,5 +39,25 @@ describe('picture tiles', () => {
         expect(r.y + r.h === h || r.h === TILE).toBe(true);
       }
     }
+  });
+});
+
+describe('zoom steps', () => {
+  it('move to the next whole ten percent in either direction', () => {
+    expect(stepZoom(1, 1)).toBeCloseTo(1.1);
+    expect(stepZoom(1, -1)).toBeCloseTo(0.9);
+    expect(stepZoom(0.87, 1)).toBeCloseTo(0.9);
+    expect(stepZoom(0.87, -1)).toBeCloseTo(0.8);
+    // Repeated steps never drift off the tens.
+    let z = 0.33;
+    for (let i = 0; i < 12; i++) z = stepZoom(z, 1);
+    expect(Math.round(z * 100)).toBe(150);
+  });
+
+  it('keep stepping below 10% and stop at the limits', () => {
+    expect(stepZoom(0.1, -1)).toBeCloseTo(0.09);
+    expect(stepZoom(0.07, 1)).toBeCloseTo(0.08);
+    expect(stepZoom(0.02, -1)).toBe(0.02);
+    expect(stepZoom(8, 1)).toBe(8);
   });
 });

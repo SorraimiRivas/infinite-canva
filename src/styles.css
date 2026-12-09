@@ -1244,9 +1244,6 @@ input.legend-name {
     right: auto;
     width: min(258px, calc(100vw - 110px));
   }
-  .map-panel:not(.open) {
-    width: auto;
-  }
   .map-panel .minimap {
     width: calc(100% - 16px) !important;
     height: auto !important;
@@ -1566,15 +1563,26 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
   position: relative;
 }
 .library {
-  width: var(--panel-w);
+  width: var(--library-w, var(--panel-w));
   background: var(--surface);
+}
+/* Resize handles sit on the inner edge of each side panel. */
+.workspace > .ui-resizer.right {
+  left: calc(var(--library-w, var(--panel-w)) - 5px);
+}
+.workspace > .ui-resizer.left {
+  right: calc(var(--inspector-w, var(--panel-w)) - 5px);
+}
+/* While an edge is dragged, nothing animates behind the pointer. */
+.workspace:has(> .ui-resizer.dragging) :is(.map-panel, .zoom-cluster) {
+  transition: none;
 }
 .workspace:not(.mobile) .inspector {
   position: absolute;
   top: 0;
   right: 0;
   bottom: 0;
-  width: var(--panel-w);
+  width: var(--inspector-w, var(--panel-w));
   z-index: 6;
   background: var(--surface);
   animation: ics-slide-in var(--dur-panel) var(--ease-out);
@@ -1587,7 +1595,7 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
 }
 .workspace.right-open .map-panel,
 .workspace.right-open .zoom-cluster {
-  right: calc(var(--panel-w) + 16px);
+  right: calc(var(--inspector-w, var(--panel-w)) + 16px);
 }
 .map-panel,
 .zoom-cluster {
@@ -2127,9 +2135,6 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
     max-height: calc(100% - 96px);
     overflow: auto;
   }
-  .map-panel:not(.open) {
-    width: auto;
-  }
   .map-panel .minimap {
     width: calc(100% - 12px) !important;
   }
@@ -2223,24 +2228,11 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
 }
 @media (max-width: 760px) {
   /* Map and zoom: matching 40px pills in the top corners. */
-  .map-panel:not(.open) .map-head,
-  .zoom-cluster {
-    height: 40px;
-  }
   .zoom-cluster {
     padding: 2px;
   }
   .zoom-cluster .tool.sm.zoom-label {
     height: 34px;
-  }
-  /* Collapsed on a phone, the map is a plain 40px icon button. */
-  .map-panel:not(.open) .map-head {
-    width: 40px;
-    padding: 0;
-    justify-content: center;
-  }
-  .map-panel:not(.open) .map-head :is(.map-label, .map-count, .map-caret) {
-    display: none;
   }
 }
 
@@ -2248,18 +2240,35 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
   display: inline-flex;
 }
 
-/* Closed, the map is a compact button, not a bar as wide as the open panel. */
-@media (min-width: 761px) {
-  .map-panel:not(.open) {
-    width: auto;
+/* View bar: map toggle and zoom in one bar that matches the dock. The map card opens above it. */
+.zoom-cluster {
+  gap: 2px;
+}
+.zoom-cluster .tool.sm {
+  width: var(--tool-h);
+  height: var(--tool-h);
+  border-radius: var(--radius-sm);
+}
+.zoom-cluster .tool.sm.zoom-label {
+  height: var(--tool-h);
+  min-width: 56px;
+  padding: 0 6px;
+  justify-content: center;
+  color: var(--ink);
+}
+.zoom-cluster .sep {
+  height: 20px;
+  margin: 0 4px;
+}
+@media (max-width: 760px) {
+  /* Phone: the bar sits top-right and the map card drops down under it. */
+  .zoom-cluster {
+    height: auto;
+    padding: 2px;
   }
-  .map-panel:not(.open) .map-head {
-    height: 32px;
-    padding: 0 10px;
-    gap: 6px;
-    font-size: 12px;
-  }
-  .map-panel:not(.open) .map-count {
-    display: none;
+  .map-panel {
+    top: 62px;
+    left: auto;
+    right: 10px;
   }
 }

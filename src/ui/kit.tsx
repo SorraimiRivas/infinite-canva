@@ -400,3 +400,73 @@ export const CurveGlyph = () => (
     <path d="M1.5 10C3 4 9 4 10.5 10" />
   </Glyph>
 );
+
+// ---------------------------------------------------------------- panels
+
+/**
+ * Drag handle on a side panel's inner edge. Drag to resize, double-click to
+ * reset, or focus it and use the arrow keys. `edge` is the side of the panel
+ * the handle sits on, so dragging away from the panel makes it wider.
+ */
+export function PanelResizer({
+  label,
+  edge,
+  value,
+  min,
+  max,
+  initial,
+  onChange,
+}: {
+  label: string;
+  edge: 'left' | 'right';
+  value: number;
+  min: number;
+  max: number;
+  initial: number;
+  onChange: (w: number) => void;
+}) {
+  const [dragging, setDragging] = useState(false);
+  const start = useRef<{ x: number; w: number } | null>(null);
+  const dir = edge === 'right' ? 1 : -1;
+  return (
+    <div
+      className={cx('ui-resizer', edge, dragging && 'dragging')}
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={label}
+      aria-valuemin={min}
+      aria-valuemax={max}
+      aria-valuenow={value}
+      tabIndex={0}
+      title="Drag to resize, double-click to reset"
+      onPointerDown={(e) => {
+        e.preventDefault();
+        e.currentTarget.setPointerCapture(e.pointerId);
+        start.current = { x: e.clientX, w: value };
+        setDragging(true);
+      }}
+      onPointerMove={(e) => {
+        if (start.current) onChange(start.current.w + (e.clientX - start.current.x) * dir);
+      }}
+      onPointerUp={() => {
+        start.current = null;
+        setDragging(false);
+      }}
+      onPointerCancel={() => {
+        start.current = null;
+        setDragging(false);
+      }}
+      onDoubleClick={() => onChange(initial)}
+      onKeyDown={(e) => {
+        const step = e.shiftKey ? 48 : 16;
+        if (e.key === 'ArrowRight') onChange(value + step * dir);
+        else if (e.key === 'ArrowLeft') onChange(value - step * dir);
+        else if (e.key === 'Home') onChange(min);
+        else if (e.key === 'End') onChange(max);
+        else return;
+        e.preventDefault();
+        e.stopPropagation();
+      }}
+    />
+  );
+}

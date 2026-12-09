@@ -11,7 +11,8 @@ import { startAutosave } from './persist/autosave';
 import { startTerritoryWatcher } from './store/territoryWatcher';
 import { MapPanel } from './ui/MapPanel';
 import { startAgentBridge } from './agent/host';
-import { closeDrawer, useIsMobile, useShell, useUi } from './store/uiState';
+import { closeDrawer, PANEL_W, setPanelWidth, useIsMobile, useShell, useUi } from './store/uiState';
+import { PanelResizer } from './ui/kit';
 import { useEditor } from './store/store';
 import { Compass, EmptyBoard, Toast } from './ui/CanvasOverlays';
 import { CommandMenu, ShortcutsSheet, useShellShortcuts } from './ui/CommandMenu';
@@ -25,6 +26,8 @@ export function App() {
   const focusMode = useShell((s) => s.focusMode);
   const libraryOpen = useShell((s) => s.libraryOpen);
   const boardPanel = useShell((s) => s.boardPanel);
+  const libraryW = useShell((s) => s.libraryW);
+  const inspectorW = useShell((s) => s.inspectorW);
   useShellShortcuts();
   const showLibrary = mobile || (libraryOpen && !focusMode);
   const showInspector = mobile || (!focusMode && (hasSelection || boardPanel));
@@ -56,6 +59,7 @@ export function App() {
       <TopBar saveStatus={saveStatus} />
       <main
         className={`workspace ${mobile ? 'mobile' : ''} ${drawer ? `drawer-${drawer}` : ''} ${showInspector && !mobile ? 'right-open' : ''}`}
+        style={mobile ? undefined : ({ '--library-w': `${libraryW}px`, '--inspector-w': `${inspectorW}px` } as React.CSSProperties)}
         onClick={(e) => {
           // On phones, placing something from the library returns you to the canvas.
           if (mobile && drawer === 'library' && (e.target as HTMLElement).closest('.asset')) closeDrawer();
@@ -74,6 +78,12 @@ export function App() {
           <Toast />
         </div>
         {showInspector && <Inspector />}
+        {!mobile && showLibrary && (
+          <PanelResizer label="Resize the library panel" edge="right" value={libraryW} {...PANEL_W} onChange={(w) => setPanelWidth('library', w)} />
+        )}
+        {!mobile && showInspector && (
+          <PanelResizer label="Resize the settings panel" edge="left" value={inspectorW} {...PANEL_W} onChange={(w) => setPanelWidth('inspector', w)} />
+        )}
       </main>
       <CommandMenu />
       <ShortcutsSheet />

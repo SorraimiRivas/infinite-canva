@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CaretDown, CaretUp, MapTrifold, PushPin } from '@phosphor-icons/react';
+import { CaretDown, MapTrifold, PushPin } from '@phosphor-icons/react';
 import type { Board, Camera, Territory } from '../model/types';
 import { aabb, unionRects, type Rect } from '../model/geometry';
 import { groupingOf, territoryShape, TERRITORY_COLORS } from '../model/territories';
 import { actions, editor, useEditor } from '../store/store';
-import { mapState, useMapState } from '../store/mapState';
+import { mapState, toggleMap, useMapState } from '../store/mapState';
 import { viewportSize } from '../canvas/insert';
 import { canvasApi } from '../canvas/CanvasView';
-import { isMobile } from '../store/uiState';
 import { Toggle } from './fields';
 import { onThemeChange } from '../theme/theme';
 
@@ -29,27 +28,25 @@ function fit(world: Rect) {
   return { s, ox: (MAP_W - world.w * s) / 2 - world.x * s, oy: (MAP_H - world.h * s) / 2 - world.y * s };
 }
 
-/** Bottom-right map: minimap of the whole board and a legend of its territories. */
+/** Map card above the view bar: minimap of the whole board and a legend of its areas. The bar's Map button opens it. */
 export function MapPanel() {
-  // Phones start with the map folded so the canvas stays clear.
-  const [open, setOpen] = useState(() => !isMobile() && window.innerWidth > 1180);
+  const open = useMapState((s) => s.open);
   const territories = useEditor((s) => s.board.territories);
   const list = useMemo(() => Object.values(territories).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })), [territories]);
+  if (!open) return null;
   return (
-    <div className={`map-panel ${open ? 'open' : ''}`}>
-      <button type="button" className="map-head" onClick={() => setOpen(!open)} title={open ? 'Hide map' : 'Show map'}>
+    <div className="map-panel open">
+      <button type="button" className="map-head" onClick={toggleMap} title="Hide map">
         <MapTrifold size={16} weight="duotone" aria-label="Map" />
         <span className="map-label">Map</span>
         <span className="muted small map-count">{list.length ? `${list.length} area${list.length === 1 ? '' : 's'}` : ''}</span>
-        <span className="map-caret">{open ? <CaretDown size={12} /> : <CaretUp size={12} />}</span>
+        <span className="map-caret">
+          <CaretDown size={12} />
+        </span>
       </button>
-      {open && (
-        <>
-          <Minimap />
-          <Legend list={list} />
-          <GroupingControls />
-        </>
-      )}
+      <Minimap />
+      <Legend list={list} />
+      <GroupingControls />
     </div>
   );
 }

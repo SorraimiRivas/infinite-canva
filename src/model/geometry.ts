@@ -98,6 +98,18 @@ export function fitSize(w: number, h: number, max: number): { w: number; h: numb
   return { w: Math.round(w * s), h: Math.round(h * s) };
 }
 
+/**
+ * The next zoom level one step in or out: whole tens of percent (87% goes to
+ * 90% or 80%), and single percents below 10% so far-out views still step.
+ */
+export function stepZoom(zoom: number, dir: 1 | -1, min = 0.02, max = 8): number {
+  const pct = zoom * 100;
+  const step = dir > 0 ? (pct >= 10 ? 10 : 1) : pct > 10 ? 10 : 1;
+  const eps = 1e-6;
+  const next = dir > 0 ? (Math.floor(pct / step + eps) + 1) * step : (Math.ceil(pct / step - eps) - 1) * step;
+  return Math.min(max, Math.max(min, next / 100));
+}
+
 /** Largest texture side we upload. Every GPU the app runs on takes this; bigger pictures are cut into tiles. */
 export const TILE = 4096;
 
