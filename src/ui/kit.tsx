@@ -1,0 +1,358 @@
+/**
+ * The app's UI kit: every panel control is built from these, styled only by
+ * kit.css (classes prefixed `ui-`) on top of the design tokens. One component
+ * per job, one look per component, so panels stay consistent and new panels
+ * don't need new CSS.
+ */
+import { useEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
+import { Prohibit } from '@phosphor-icons/react';
+import { canvasInk, canvasShapeFill, canvasShapeStroke, useTheme } from '../theme/theme';
+
+const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
+
+// ---------------------------------------------------------------- layout
+
+export function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="ui-section">
+      <div className="ui-section-head">
+        <h3>{title}</h3>
+        {action}
+      </div>
+      <div className="ui-section-body">{children}</div>
+    </section>
+  );
+}
+
+/**
+ * A labelled control. Inline by default (label column + control); `stack`
+ * puts the label above, for text areas, tags and lists.
+ */
+export function Row({ label, children, stack, hint }: { label: string; children: ReactNode; stack?: boolean; hint?: string }) {
+  return (
+    <div className={cx('ui-row', stack && 'stack')}>
+      <span className="ui-row-label" title={hint}>
+        {label}
+      </span>
+      <div className="ui-row-control">{children}</div>
+    </div>
+  );
+}
+
+/** Two equal columns of compact fields (X/Y, W/H). */
+export function FieldGrid({ children }: { children: ReactNode }) {
+  return <div className="ui-grid">{children}</div>;
+}
+
+export function ButtonRow({ children }: { children: ReactNode }) {
+  return <div className="ui-button-row">{children}</div>;
+}
+
+export function Hint({ children }: { children: ReactNode }) {
+  return <p className="ui-hint">{children}</p>;
+}
+
+export function Tips({ items }: { items: ReactNode[] }) {
+  return (
+    <ul className="ui-tips">
+      {items.map((t, i) => (
+        <li key={i}>{t}</li>
+      ))}
+    </ul>
+  );
+}
+
+// ---------------------------------------------------------------- buttons
+
+type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: 'default' | 'primary' | 'ghost' | 'danger';
+  block?: boolean;
+  icon?: ReactNode;
+  pressed?: boolean;
+};
+
+export function Button({ variant = 'default', block, icon, pressed, className, children, ...rest }: ButtonProps) {
+  return (
+    <button
+      type="button"
+      aria-pressed={pressed}
+      className={cx('ui-button', variant !== 'default' && variant, block && 'block', className)}
+      {...rest}
+    >
+      {icon}
+      {children}
+    </button>
+  );
+}
+
+export function LinkButton({ href, icon, children }: { href: string; icon?: ReactNode; children: ReactNode }) {
+  return (
+    <a className="ui-button block" href={href} target="_blank" rel="noreferrer noopener">
+      {icon}
+      {children}
+    </a>
+  );
+}
+
+export function IconButton({
+  label,
+  children,
+  danger,
+  on,
+  ...rest
+}: ButtonHTMLAttributes<HTMLButtonElement> & { label: string; danger?: boolean; on?: boolean }) {
+  return (
+    <button type="button" className={cx('ui-icon-button', danger && 'danger', on && 'on')} title={label} aria-label={label} aria-pressed={on} {...rest}>
+      {children}
+    </button>
+  );
+}
+
+// ---------------------------------------------------------------- text
+
+export function TextInput({ className, ...rest }: InputHTMLAttributes<HTMLInputElement>) {
+  return <input className={cx('ui-input', className)} {...rest} />;
+}
+
+export function TextArea({ className, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  return <textarea className={cx('ui-input', 'ui-textarea', className)} {...rest} />;
+}
+
+// ---------------------------------------------------------------- numbers
+
+/**
+ * Number field. Shows whole numbers unless `step` is fractional, tolerates
+ * partial typing, and its `prefix` is a scrubber: drag it sideways to change
+ * the value (Shift for ×10), like Figma.
+ */
+export function NumberField({
+  value,
+  onChange,
+  min,
+  max,
+  step = 1,
+  prefix,
+  suffix,
+  label,
+}: {
+  value: number;
+  onChange: (v: number) => void;
+  min?: number;
+  max?: number;
+  step?: number;
+  /** Short label or icon inside the field; drag it to scrub the value. */
+  prefix?: ReactNode;
+  suffix?: string;
+  /** Accessible name when there is no visible row label. */
+  label?: string;
+}) {
+  const decimals = step < 1 ? 2 : 0;
+  const fmt = (v: number) => {
+    const k = 10 ** decimals;
+    const r = Math.round(v * k) / k;
+    return String(Object.is(r, -0) ? 0 : r);
+  };
+  const [text, setText] = useState(fmt(value));
+  const [focused, setFocused] = useState(false);
+  useEffect(() => {
+    if (!focused) setText(fmt(value));
+  }, [value, focused]);
+  const clamp = (v: number) => Math.min(max ?? Infinity, Math.max(min ?? -Infinity, v));
+  const commit = (v: number) => onChange(clamp(v));
+
+  const drag = useRef<{ x: number; v: number } | null>(null);
+  const onScrubDown = (e: React.PointerEvent) => {
+    e.preventDefault();
+    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+    drag.current = { x: e.clientX, v: value };
+  };
+  const onScrubMove = (e: React.PointerEvent) => {
+    if (!drag.current) return;
+    const dx = e.clientX - drag.current.x;
+    const k = (e.shiftKey ? 10 : 1) * step;
+    const v = drag.current.v + Math.round(dx / 2) * k;
+    commit(decimals ? Math.round(v * 100) / 100 : Math.round(v));
+  };
+  const onScrubUp = () => (drag.current = null);
+
+  return (
+    <span className={cx('ui-input', 'ui-number', prefix != null && 'has-prefix')}>
+      {prefix && (
+        <span className="ui-affix ui-scrub" onPointerDown={onScrubDown} onPointerMove={onScrubMove} onPointerUp={onScrubUp} aria-hidden>
+          {prefix}
+        </span>
+      )}
+      <input
+        type="text"
+        inputMode="decimal"
+        aria-label={label ?? (typeof prefix === 'string' ? prefix : undefined)}
+        value={text}
+        onFocus={(e) => {
+          setFocused(true);
+          e.target.select();
+        }}
+        onBlur={() => {
+          setFocused(false);
+          setText(fmt(value));
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+            e.preventDefault();
+            const k = (e.shiftKey ? 10 : 1) * step * (e.key === 'ArrowUp' ? 1 : -1);
+            commit(value + k);
+          } else if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+        }}
+        onChange={(e) => {
+          setText(e.target.value);
+          const v = parseFloat(e.target.value);
+          if (Number.isFinite(v)) commit(v);
+        }}
+      />
+      {suffix && <span className="ui-affix">{suffix}</span>}
+    </span>
+  );
+}
+
+// ---------------------------------------------------------------- choices
+
+export function Segmented<T extends string>({
+  value,
+  options,
+  onChange,
+  label,
+}: {
+  value: T;
+  options: { value: T; label: string; icon?: ReactNode }[];
+  onChange: (v: T) => void;
+  label?: string;
+}) {
+  return (
+    <span className="ui-segmented" role="radiogroup" aria-label={label}>
+      {options.map((o) => (
+        <button
+          type="button"
+          role="radio"
+          aria-checked={o.value === value}
+          key={o.value}
+          className={o.value === value ? 'on' : ''}
+          title={o.label}
+          aria-label={o.label}
+          onClick={() => onChange(o.value)}
+        >
+          {o.icon ?? <span className="ui-segment-label">{o.label}</span>}
+        </button>
+      ))}
+    </span>
+  );
+}
+
+export function Toggle({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label?: string }) {
+  return (
+    <button type="button" role="switch" aria-checked={value} aria-label={label} className={cx('ui-switch', value && 'on')} onClick={() => onChange(!value)}>
+      <span className="ui-switch-knob" />
+    </button>
+  );
+}
+
+// ---------------------------------------------------------------- colour
+
+/** Swatch (opens the picker), editable hex, and an optional "no colour" toggle, all in one field. */
+export function ColorField({ value, onChange, allowNone }: { value: string; onChange: (v: string) => void; allowNone?: boolean }) {
+  const none = value === 'transparent';
+  // Default colours render in theme colours on the canvas; show what you actually see.
+  useTheme((s) => s.theme);
+  const shown = none ? value : canvasShapeStroke(canvasShapeFill(canvasInk(value)));
+  const hex = none ? '' : shown.replace('#', '').toUpperCase();
+  const [text, setText] = useState(hex);
+  useEffect(() => setText(hex), [hex]);
+  return (
+    <span className={cx('ui-input', 'ui-color', none && 'none')}>
+      <label className="ui-swatch" style={none ? undefined : { background: shown }} title="Pick a colour">
+        <input type="color" value={none ? '#ffffff' : shown} onChange={(e) => onChange(e.target.value)} />
+      </label>
+      <input
+        className="ui-hex"
+        value={none ? '' : text}
+        placeholder={none ? 'None' : ''}
+        aria-label="Hex colour"
+        spellCheck={false}
+        maxLength={7}
+        onChange={(e) => {
+          const t = e.target.value.replace('#', '').toUpperCase();
+          setText(t);
+          if (/^[0-9A-F]{6}$/.test(t)) onChange(`#${t.toLowerCase()}`);
+        }}
+        onBlur={() => setText(hex)}
+      />
+      {allowNone && (
+        <button
+          type="button"
+          className={cx('ui-affix-button', none && 'on')}
+          title={none ? 'Use a colour' : 'No colour'}
+          aria-label={none ? 'Use a colour' : 'No colour'}
+          aria-pressed={none}
+          onClick={() => onChange(none ? '#ffffff' : 'transparent')}
+        >
+          <Prohibit size={14} />
+        </button>
+      )}
+    </span>
+  );
+}
+
+export function ColorDot({ color, onChange, label }: { color: string; onChange: (v: string) => void; label: string }) {
+  return (
+    <label className="ui-swatch standalone" style={{ background: color }} title={label}>
+      <input type="color" value={color} aria-label={label} onChange={(e) => onChange(e.target.value)} />
+    </label>
+  );
+}
+
+// ---------------------------------------------------------------- tags
+
+/** Tags as removable chips with an inline field to add more (Enter or comma). */
+export function TagsField({ tags, onChange, placeholder = 'Add tag' }: { tags: string[]; onChange: (tags: string[]) => void; placeholder?: string }) {
+  const [draft, setDraft] = useState('');
+  const add = (raw: string) => {
+    const next = raw
+      .split(',')
+      .map((t) => t.trim())
+      .filter((t) => t && !tags.includes(t));
+    if (next.length) onChange([...tags, ...next]);
+    setDraft('');
+  };
+  return (
+    <span className="ui-input ui-tags">
+      {tags.map((t) => (
+        <span className="ui-chip" key={t}>
+          {t}
+          <button type="button" aria-label={`Remove ${t}`} onClick={() => onChange(tags.filter((x) => x !== t))}>
+            ×
+          </button>
+        </span>
+      ))}
+      <input
+        value={draft}
+        aria-label="Add tag"
+        placeholder={tags.length ? '' : placeholder}
+        onChange={(e) => (e.target.value.endsWith(',') ? add(e.target.value) : setDraft(e.target.value))}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            add(draft);
+          } else if (e.key === 'Backspace' && !draft && tags.length) onChange(tags.slice(0, -1));
+        }}
+        onBlur={() => draft && add(draft)}
+      />
+    </span>
+  );
+}
+
+export function Chip({ children, color }: { children: ReactNode; color?: string }) {
+  return (
+    <span className="ui-chip static">
+      {color && <i className="ui-chip-dot" style={{ background: color }} />}
+      {children}
+    </span>
+  );
+}

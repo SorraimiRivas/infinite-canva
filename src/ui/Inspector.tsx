@@ -7,8 +7,10 @@ import { measureTextHeight } from '../canvas/textStyle';
 import { actions, editor, useEditor } from '../store/store';
 import { canvasApi } from '../canvas/CanvasView';
 import {
+  ArrowClockwise,
   ArrowRight,
   BezierCurve,
+  CircleHalf,
   ArrowSquareOut,
   ArrowUpRight,
   FilmStrip,
@@ -37,7 +39,7 @@ import {
   X,
   Keyboard,
 } from '@phosphor-icons/react';
-import { ColorField, NumberField, Row, Section, TagsField, Segmented, Toggle } from './fields';
+import { Button, ButtonRow, Chip, ColorDot, ColorField, FieldGrid, Hint, IconButton, LinkButton, NumberField, Row, Section, Segmented, TagsField, TextArea, TextInput, Toggle } from './kit';
 
 const TYPE_ICON: Record<Item['type'], Icon> = {
   image: ImageSquare,
@@ -53,15 +55,9 @@ const TYPE_ICON: Record<Item['type'], Icon> = {
 
 function CloseButton({ board }: { board?: boolean }) {
   return (
-    <button
-      type="button"
-      className="btn icon"
-      title={board ? 'Close board details' : 'Deselect (Esc)'}
-      aria-label={board ? 'Close board details' : 'Deselect'}
-      onClick={() => (board ? toggleBoardPanel() : actions.select([]))}
-    >
+    <IconButton label={board ? 'Close board details' : 'Deselect (Esc)'} onClick={() => (board ? toggleBoardPanel() : actions.select([]))}>
       <X size={14} />
-    </button>
+    </IconButton>
   );
 }
 
@@ -118,52 +114,44 @@ function ItemPanel({ item }: { item: Item }) {
       </header>
 
       <Section title="Frame">
-        <div className="grid2">
-          <Row label="X">
-            <NumberField value={item.x} onChange={(x) => set(item, 'x', { x })} />
-          </Row>
-          <Row label="Y">
-            <NumberField value={item.y} onChange={(y) => set(item, 'y', { y })} />
-          </Row>
+        <FieldGrid>
+          <NumberField prefix="X" value={item.x} onChange={(x) => set(item, 'x', { x })} />
+          <NumberField prefix="Y" value={item.y} onChange={(y) => set(item, 'y', { y })} />
           {isFramed && (
             <>
-              <Row label="W">
-                <NumberField
-                  value={item.w}
-                  min={16}
-                  onChange={(w) => {
-                    if (item.type === 'text') set(item, 'w', { w, h: Math.max(item.h, measureTextHeight({ ...item, w })) });
-                    else if (item.type === 'link' || item.type === 'shape') set(item, 'w', { w });
-                    else set(item, 'w', { w, h: Math.round((w * item.h) / item.w) });
-                  }}
-                />
-              </Row>
-              <Row label="H">
-                <NumberField
-                  value={item.h}
-                  min={16}
-                  onChange={(h) => {
-                    if (item.type === 'text') set(item, 'h', { h: Math.max(h, measureTextHeight(item)) });
-                    else if (item.type === 'link' || item.type === 'shape') set(item, 'h', { h });
-                    else set(item, 'h', { h, w: Math.round((h * item.w) / item.h) });
-                  }}
-                />
-              </Row>
-              <Row label="Rotate" wide>
-                <NumberField value={deg} suffix="°" onChange={(d) => set(item, 'rotation', { rotation: (d * Math.PI) / 180 })} />
-              </Row>
+              <NumberField
+                prefix="W"
+                value={item.w}
+                min={16}
+                onChange={(w) => {
+                  if (item.type === 'text') set(item, 'w', { w, h: Math.max(item.h, measureTextHeight({ ...item, w })) });
+                  else if (item.type === 'link' || item.type === 'shape') set(item, 'w', { w });
+                  else set(item, 'w', { w, h: Math.round((w * item.h) / item.w) });
+                }}
+              />
+              <NumberField
+                prefix="H"
+                value={item.h}
+                min={16}
+                onChange={(h) => {
+                  if (item.type === 'text') set(item, 'h', { h: Math.max(h, measureTextHeight(item)) });
+                  else if (item.type === 'link' || item.type === 'shape') set(item, 'h', { h });
+                  else set(item, 'h', { h, w: Math.round((h * item.w) / item.h) });
+                }}
+              />
+              <NumberField prefix={<ArrowClockwise size={12} />} label="Rotation" value={deg} suffix="°" onChange={(d) => set(item, 'rotation', { rotation: (d * Math.PI) / 180 })} />
             </>
           )}
-          <Row label="Opacity" wide>
-            <NumberField
-              value={Math.round(item.opacity * 100)}
-              min={0}
-              max={100}
-              suffix="%"
-              onChange={(o) => set(item, 'opacity', { opacity: o / 100 })}
-            />
-          </Row>
-        </div>
+          <NumberField
+            prefix={<CircleHalf size={12} />}
+            label="Opacity"
+            value={Math.round(item.opacity * 100)}
+            min={0}
+            max={100}
+            suffix="%"
+            onChange={(o) => set(item, 'opacity', { opacity: o / 100 })}
+          />
+        </FieldGrid>
       </Section>
 
       <TypeSection item={item} />
@@ -207,9 +195,9 @@ function TypeSection({ item }: { item: Item }) {
     case 'text':
       return (
         <Section title="Text">
-          <textarea
-            className="field-text"
+          <TextArea
             rows={4}
+            aria-label="Text"
             value={item.text}
             onChange={(e) => {
               const text = e.target.value;
@@ -257,8 +245,7 @@ function TypeSection({ item }: { item: Item }) {
       return (
         <Section title="Link">
           <Row label="URL">
-            <input
-              className="field"
+            <TextInput
               defaultValue={item.url}
               onBlur={(e) => {
                 const url = normalizeUrl(e.target.value);
@@ -268,8 +255,7 @@ function TypeSection({ item }: { item: Item }) {
             />
           </Row>
           <Row label="Card title">
-            <input
-              className="field"
+            <TextInput
               value={item.linkTitle}
               placeholder={domainOf(item.url)}
               onChange={(e) => set(item, 'linkTitle', { linkTitle: e.target.value })}
@@ -284,10 +270,9 @@ function TypeSection({ item }: { item: Item }) {
           <Row label="Radius">
             <NumberField value={item.radius} min={0} onChange={(radius) => set(item, 'radius', { radius })} />
           </Row>
-          <a className="btn block" href={item.url} target="_blank" rel="noreferrer noopener">
-            <ArrowSquareOut size={16} />
+          <LinkButton href={item.url} icon={<ArrowSquareOut size={14} />}>
             Open link
-          </a>
+          </LinkButton>
         </Section>
       );
     case 'shape':
@@ -375,10 +360,10 @@ function TypeSection({ item }: { item: Item }) {
             </Row>
           )}
           <Row label="Label">
-            <input className="field" value={item.label} placeholder="then, cuts to…" onChange={(e) => set(item, 'label', { label: e.target.value })} />
+            <TextInput value={item.label} placeholder="then, cuts to…" onChange={(e) => set(item, 'label', { label: e.target.value })} />
           </Row>
           <ConnectionInfo arrow={item} />
-          <p className="muted small">Drag the end handles onto items to connect them, or the middle dot to curve. Shift snaps.</p>
+          <Hint>Drag the end handles onto items to connect them, or the middle dot to curve. Shift snaps.</Hint>
         </Section>
         <LinePointsSection arrow={item} />
         </>
@@ -407,7 +392,7 @@ function TypeSection({ item }: { item: Item }) {
               onChange={(v) => set(item, 'smoothing', { smoothing: v / 100 })}
             />
           </Row>
-          <p className="muted small">{item.points.length} sampled points</p>
+          <Hint>{item.points.length} sampled points</Hint>
         </Section>
       );
     case 'path':
@@ -421,20 +406,16 @@ function LinePointsSection({ arrow }: { arrow: ArrowItem }) {
   const index = useLineEdit((s) => s.index);
   const count = arrow.via?.length ?? 0;
   return (
-    <Section title="Points">
-      <Row label="Points">
-        <span className="muted">{count ? `${count} added` : 'None yet'}</span>
-      </Row>
-      <button
-        type="button"
-        className={`btn block ${editing ? 'primary' : ''}`}
-        aria-pressed={editing}
+    <Section title="Points" action={<span className="ui-section-meta">{count ? `${count} added` : 'None'}</span>}>
+      <Button
+        block
+        pressed={editing}
         onClick={() => setLineEdit(editing ? null : arrow.id)}
         title="Show handles to add points and drag them anywhere on the line"
       >
         <BezierCurve size={16} />
         {editing ? 'Done editing points' : 'Edit points'}
-      </button>
+      </Button>
       {count > 0 && (
         <Row label="Through points">
           <Segmented
@@ -449,29 +430,29 @@ function LinePointsSection({ arrow }: { arrow: ArrowItem }) {
       )}
       {editing && (
         <>
-          <div className="btn-row">
-            <button type="button" className="btn" onClick={() => addArrowPoint(arrow)} title="Add a point in the middle of the longest segment">
+          <ButtonRow>
+            <Button onClick={() => addArrowPoint(arrow)} title="Add a point in the middle of the longest segment">
               <Plus size={14} /> Add point
-            </button>
+            </Button>
             {index !== null && index < count && (
-              <button type="button" className="btn danger" onClick={() => deleteArrowPoint(arrow, index)}>
+              <Button variant="danger" onClick={() => deleteArrowPoint(arrow, index)}>
                 <Trash size={14} /> Delete point
-              </button>
+              </Button>
             )}
-          </div>
+          </ButtonRow>
           {count > 0 && (
-            <button type="button" className="btn block" onClick={() => clearArrowPoints(arrow)}>
+            <Button block onClick={() => clearArrowPoints(arrow)}>
               Remove all points
-            </button>
+            </Button>
           )}
-          <ul className="tips">
+          <ul className="ui-tips">
             <li>Drag a + handle to pull a new point out of the line, or double-click the line to add one right there.</li>
             <li>Drag points anywhere. Shift keeps 15° steps from the previous point.</li>
             <li>Double-click a point or press Delete to remove it. Esc or Enter finishes.</li>
           </ul>
         </>
       )}
-      {!editing && count > 0 && <p className="muted small">Drag the square handles on the canvas to move points.</p>}
+      {!editing && count > 0 && <Hint>Drag the square handles on the canvas to move points.</Hint>}
     </Section>
   );
 }
@@ -502,14 +483,14 @@ function PathSection({ path }: { path: PathItem }) {
         <Row label="Points">
           <NumberField value={path.nodes.length} min={path.closed ? 3 : 2} max={200} onChange={resample} />
         </Row>
-        <div className="btn-row">
-          <button type="button" className="btn" onClick={() => allKinds('corner')} title="Make every point a sharp corner">
+        <ButtonRow>
+          <Button onClick={() => allKinds('corner')} title="Make every point a sharp corner">
             All corners
-          </button>
-          <button type="button" className="btn" onClick={() => allKinds('smooth')} title="Make every point a smooth curve">
+          </Button>
+          <Button onClick={() => allKinds('smooth')} title="Make every point a smooth curve">
             All curves
-          </button>
-        </div>
+          </Button>
+        </ButtonRow>
         <Row label="Closed">
           <Toggle value={path.closed} onChange={(closed) => set(path, 'closed', { closed })} />
         </Row>
@@ -525,14 +506,14 @@ function PathSection({ path }: { path: PathItem }) {
         <Row label="Fill">
           <ColorField value={path.fill} allowNone onChange={(fill) => set(path, 'fill', { fill })} />
         </Row>
-        <button
-          type="button"
-          className={`btn block ${editing ? 'primary' : ''}`}
+        <Button
+          block
+          pressed={editing}
           onClick={() => (editing ? actions.setEditing(null) : editPath(path))}
         >
           <BezierCurve size={16} />
           {editing ? 'Done editing points' : 'Edit points'}
-        </button>
+        </Button>
       </Section>
       {editing && (
         <Section title="Selected point">
@@ -549,14 +530,14 @@ function PathSection({ path }: { path: PathItem }) {
                   onChange={(kind) => setNodeKind(path, node.id, kind)}
                 />
               </Row>
-              <button type="button" className="btn danger" onClick={() => deleteNode(path, node.id)}>
+              <Button variant="danger" onClick={() => deleteNode(path, node.id)}>
                 <Trash size={14} /> Delete point
-              </button>
+              </Button>
             </>
           ) : (
-            <p className="muted small">Click a point to select it.</p>
+            <Hint>Click a point to select it.</Hint>
           )}
-          <ul className="tips">
+          <ul className="ui-tips">
             <li>Drag points and their handles. Alt-drag a handle to break it into a corner.</li>
             <li>Double-click a point to switch corner / curve, or a line to add a point.</li>
             <li>Delete removes the selected point. Esc or Enter finishes.</li>
@@ -576,7 +557,7 @@ function ConnectionInfo({ arrow }: { arrow: ArrowItem }) {
   };
   const from = name(arrow.start.itemId);
   const to = name(arrow.end.itemId);
-  if (!from && !to) return <p className="muted small">Not connected to any item.</p>;
+  if (!from && !to) return <Hint>Not connected to any item.</Hint>;
   return (
     <p className="connection">
       <span>{from ?? 'free end'}</span>
@@ -592,57 +573,55 @@ function StorySection({ item }: { item: Item }) {
   return (
     <Section title="Story">
       <Row label="Title">
-        <input className="field" value={item.title} placeholder="What is this?" onChange={(e) => set(item, 'title', { title: e.target.value })} />
+        <TextInput value={item.title} placeholder="What is this?" onChange={(e) => set(item, 'title', { title: e.target.value })} />
       </Row>
-      <label className="stack">
-        <span className="row-label">Description</span>
-        <textarea
-          className="field-text"
-          rows={4}
+      <Row label="Description" stack>
+        <TextArea
+          rows={3}
           value={item.description}
+          aria-label="Description"
           placeholder="How it fits the flow, what to take from it…"
           onChange={(e) => set(item, 'description', { description: e.target.value })}
         />
-      </label>
-      <Row label="Tags">
+      </Row>
+      <Row label="Tags" stack>
         <TagsField tags={item.tags} onChange={(tags) => set(item, 'tags', { tags })} />
       </Row>
-      <div className="stack">
-        <span className="row-label">Sources</span>
+      <Row label="Sources" stack>
         {item.sources.map((s, i) => (
-          <div className="source" key={s.id}>
-            <input
-              className="field"
+          <div className="ui-source" key={s.id}>
+            <TextInput
               value={s.url}
+              aria-label="Source URL"
               placeholder="https://…"
               onChange={(e) => {
                 const url = e.target.value;
                 updateSources(item.sources.map((x, j) => (j === i ? { ...x, url, kind: guessSourceKind(url) } : x)));
               }}
             />
-            <input
-              className="field"
-              value={s.label ?? ''}
-              placeholder="Label (optional)"
-              onChange={(e) => updateSources(item.sources.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))}
-            />
-            <span className="source-meta">
-              <span className="chip">{s.kind}</span>
+            <div className="ui-inline">
+              <TextInput
+                value={s.label ?? ''}
+                aria-label="Source label"
+                placeholder="Label (optional)"
+                onChange={(e) => updateSources(item.sources.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))}
+              />
+              <Chip>{s.kind}</Chip>
               {normalizeUrl(s.url) && (
-                <a href={normalizeUrl(s.url)!} target="_blank" rel="noreferrer noopener" className="inline-icon">
-                  open <ArrowSquareOut size={12} />
+                <a href={normalizeUrl(s.url)!} target="_blank" rel="noreferrer noopener" className="ui-icon-button" title="Open source" aria-label="Open source">
+                  <ArrowSquareOut size={14} />
                 </a>
               )}
-              <button type="button" className="link-btn" onClick={() => updateSources(item.sources.filter((_, j) => j !== i))} aria-label="Remove source">
-                <X size={12} /> remove
-              </button>
-            </span>
+              <IconButton label="Remove source" onClick={() => updateSources(item.sources.filter((_, j) => j !== i))}>
+                <X size={14} />
+              </IconButton>
+            </div>
           </div>
         ))}
-        <button type="button" className="btn" onClick={() => updateSources([...item.sources, createSource('')])}>
+        <Button onClick={() => updateSources([...item.sources, createSource('')])}>
           <Plus size={14} /> Add source
-        </button>
-      </div>
+        </Button>
+      </Row>
     </Section>
   );
 }
@@ -659,58 +638,54 @@ function TerritorySection({ items }: { items: Item[] }) {
   return (
     <Section title="Area">
       {tids.length > 0 && (
-        <div className="territory-chips">
+        <div className="ui-chip-list">
           {tids.map((id) => (
-            <span key={id} className="territory-chip">
-              <i style={{ background: territories[id].color }} />
+            <Chip key={id} color={territories[id].color}>
               {territories[id].name || 'Untitled'}
               {territories[id].mode === 'manual' && <PushPin size={11} />}
-            </span>
+            </Chip>
           ))}
         </div>
       )}
-      {!tids.length && <p className="muted small">Not in an area yet. Move it near other items, connect it with an arrow, or group it.</p>}
+      {!tids.length && <Hint>Not in an area yet. Move it near other items, connect it with an arrow, or group it.</Hint>}
       {shared && (
         <>
-          <div className="area-name-row">
-            <label className="swatch-input" style={{ background: shared.color }} title="Area colour">
-              <input type="color" value={shared.color} onChange={(e) => actions.updateTerritory(shared.id, { color: e.target.value })} />
-            </label>
-            <input
-              className="field"
+          <div className="ui-inline">
+            <ColorDot label="Area colour" color={shared.color} onChange={(color) => actions.updateTerritory(shared.id, { color })} />
+            <TextInput
               value={shared.name}
               aria-label="Area name"
               placeholder="Name this area"
               onChange={(e) => actions.updateTerritory(shared.id, { name: e.target.value })}
             />
           </div>
-          <textarea
-            className="field-text"
+          <TextArea
             rows={3}
+            aria-label="Area description"
             placeholder="What happens in this part of the story? Agents read this too."
             value={shared.description}
             onChange={(e) => actions.updateTerritory(shared.id, { description: e.target.value })}
           />
         </>
       )}
-      <div className="btn-row">
-        <button type="button" className="btn" title="Make a manual area from the selection" onClick={() => actions.createTerritory(ids)}>
+      <ButtonRow>
+        <Button title="Make a manual area from the selection" onClick={() => actions.createTerritory(ids)}>
           <Plus size={14} />
           New area
-        </button>
+        </Button>
         {shared?.mode === 'auto' && (
-          <button type="button" className="btn" title="Stop this area from following the layout" onClick={() => actions.pinTerritory(shared.id)}>
+          <Button title="Stop this area from following the layout" onClick={() => actions.pinTerritory(shared.id)}>
             <PushPin size={14} />
             Pin
-          </button>
+          </Button>
         )}
         {inManual && (
-          <button type="button" className="btn" onClick={() => actions.removeFromTerritories(ids)}>
+          <Button onClick={() => actions.removeFromTerritories(ids)}>
             <X size={14} />
             Remove
-          </button>
+          </Button>
         )}
-      </div>
+      </ButtonRow>
     </Section>
   );
 }
@@ -718,45 +693,25 @@ function TerritorySection({ items }: { items: Item[] }) {
 function ArrangeSection({ ids, locked }: { ids: string[]; locked: boolean }) {
   return (
     <Section title="Arrange">
-      <div className="icon-row">
-        <IconBtn label="Bring to front ( ] )" onClick={() => actions.reorder(ids, 'front')}>
+      <div className="ui-toolbar">
+        <IconButton label="Bring to front ( ] )" onClick={() => actions.reorder(ids, 'front')}>
           <SelectionForeground size={18} />
-        </IconBtn>
-        <IconBtn label="Send to back ( [ )" onClick={() => actions.reorder(ids, 'back')}>
+        </IconButton>
+        <IconButton label="Send to back ( [ )" onClick={() => actions.reorder(ids, 'back')}>
           <SelectionBackground size={18} />
-        </IconBtn>
-        <IconBtn label="Duplicate (⌘/Ctrl D)" onClick={() => duplicate(ids)}>
+        </IconButton>
+        <IconButton label="Duplicate (⌘/Ctrl D)" onClick={() => duplicate(ids)}>
           <Copy size={18} />
-        </IconBtn>
-        <IconBtn label={locked ? 'Unlock' : 'Lock'} on={locked} onClick={() => actions.updateItems(ids, { locked: !locked })}>
+        </IconButton>
+        <IconButton label={locked ? 'Unlock' : 'Lock'} on={locked} onClick={() => actions.updateItems(ids, { locked: !locked })}>
           {locked ? <Lock size={18} weight="fill" /> : <LockOpen size={18} />}
-        </IconBtn>
-        <span className="spacer" />
-        <IconBtn label="Delete" danger onClick={() => actions.deleteItems(ids)}>
+        </IconButton>
+        <span className="ui-spacer" />
+        <IconButton label="Delete" danger onClick={() => actions.deleteItems(ids)}>
           <Trash size={18} />
-        </IconBtn>
+        </IconButton>
       </div>
     </Section>
-  );
-}
-
-function IconBtn({
-  label,
-  onClick,
-  children,
-  danger,
-  on,
-}: {
-  label: string;
-  onClick: () => void;
-  children: React.ReactNode;
-  danger?: boolean;
-  on?: boolean;
-}) {
-  return (
-    <button type="button" className={`icon-btn ${danger ? 'danger' : ''} ${on ? 'on' : ''}`} title={label} aria-label={label} onClick={onClick}>
-      {children}
-    </button>
   );
 }
 
@@ -781,7 +736,7 @@ function MultiPanel({ items }: { items: Item[] }) {
         <Badge icon={Stack}>{items.length} selected</Badge>
         <CloseButton />
       </header>
-      <p className="muted small pad">
+      <p className="ui-hint ui-pad">
         {Object.entries(counts)
           .map(([k, n]) => `${n} ${k.toLowerCase()}${n > 1 ? 's' : ''}`)
           .join(', ')}
@@ -826,21 +781,21 @@ function BoardPanel() {
       </header>
       <Section title="Board">
         <Row label="Name">
-          <input className="field" value={board.name} onChange={(e) => actions.renameBoard(e.target.value)} />
+          <TextInput value={board.name} onChange={(e) => actions.renameBoard(e.target.value)} />
         </Row>
-        <p className="muted small">
+        <Hint>
           {n} item{n === 1 ? '' : 's'} · saved in this browser
-        </p>
-        <button type="button" className="btn block" onClick={() => canvasApi.interaction?.zoomToFit()}>
+        </Hint>
+        <Button block onClick={() => canvasApi.interaction?.zoomToFit()}>
           <ArrowsOut size={16} />
           Zoom to fit everything
-        </button>
+        </Button>
       </Section>
       <Section title="Help">
-        <button type="button" className="btn block" onClick={() => openShortcuts()}>
+        <Button block onClick={() => openShortcuts()}>
           <Keyboard size={16} />
           Keyboard shortcuts
-        </button>
+        </Button>
       </Section>
     </aside>
   );

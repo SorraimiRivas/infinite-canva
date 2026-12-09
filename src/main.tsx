@@ -4,6 +4,7 @@ import '@fontsource-variable/inter';
 import '@fontsource/spectral-sc/500.css';
 import '@fontsource/jetbrains-mono/500.css';
 import './styles.css';
+import './ui/kit.css';
 import { initTheme } from './theme/theme';
 import { actions, editor } from './store/store';
 
