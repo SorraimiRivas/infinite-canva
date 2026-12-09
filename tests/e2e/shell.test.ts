@@ -20,6 +20,12 @@ async function dragHandle(page: Page, name: string, dx: number) {
   await page.mouse.up();
 }
 
+/** True when two elements' boxes intersect. */
+async function overlap(page: Page, a: string, b: string) {
+  const [p, q] = [(await page.locator(a).boundingBox())!, (await page.locator(b).boundingBox())!];
+  return p.x < q.x + q.width && q.x < p.x + p.width && p.y < q.y + q.height && q.y < p.y + p.height;
+}
+
 describe('app shell', () => {
   it('resizes both side panels by dragging, within limits, and remembers the widths', async () => {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -34,6 +40,8 @@ describe('app shell', () => {
       await page.mouse.up();
       await page.locator('.inspector').waitFor();
       expect(await width(page, '.library')).toBe(256);
+      // With both panels open the dock and the view bar still fit side by side.
+      await expect.poll(() => overlap(page, '.dock', '.view-bar')).toBe(false);
 
       await dragHandle(page, 'Resize the library panel', 120);
       expect(await width(page, '.library')).toBe(376);
@@ -41,9 +49,12 @@ describe('app shell', () => {
       await dragHandle(page, 'Resize the settings panel', -90);
       expect(await width(page, '.inspector')).toBe(346);
       // The view bar keeps clear of the wider settings panel.
-      const bar = (await page.locator('.zoom-cluster').boundingBox())!;
+      const bar = (await page.locator('.view-bar').boundingBox())!;
       const insp = (await page.locator('.inspector').boundingBox())!;
       expect(bar.x + bar.width).toBeLessThan(insp.x);
+      // The canvas left visible is now too narrow for both bars on one row: they stack instead of overlapping.
+      await expect.poll(() => overlap(page, '.dock', '.view-bar')).toBe(false);
+      await expect.poll(() => overlap(page, '.dock', '.inspector')).toBe(false);
 
       // Limits: it cannot be dragged shut or across the whole window.
       await dragHandle(page, 'Resize the library panel', -900);
@@ -69,7 +80,7 @@ describe('app shell', () => {
     try {
       await page.goto(`http://localhost:${E2E_APP_PORT}`);
       const bar = page.getByRole('group', { name: 'View' });
-      const label = page.locator('.zoom-label');
+      const label = page.locator('.zoom-level');
       await expect.poll(() => label.textContent()).toBe('100%');
       await bar.getByRole('button', { name: 'Zoom in' }).click();
       await bar.getByRole('button', { name: 'Zoom in' }).click();
@@ -83,7 +94,7 @@ describe('app shell', () => {
       await map.click();
       expect(await page.locator('.map-panel').count()).toBe(wasOpen ? 0 : 1);
       // Bar and dock are the same height and sit on the same line.
-      const b = (await page.locator('.zoom-cluster').boundingBox())!;
+      const b = (await page.locator('.view-bar').boundingBox())!;
       const d = (await page.locator('.dock').boundingBox())!;
       expect([Math.round(b.y), Math.round(b.height)]).toEqual([Math.round(d.y), Math.round(d.height)]);
     } finally {

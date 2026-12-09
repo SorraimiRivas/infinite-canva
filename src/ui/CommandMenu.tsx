@@ -31,6 +31,7 @@ import { setThemePref } from '../theme/theme';
 import { setToolPrefs } from '../store/toolPrefs';
 import { exportBoard, importBoard } from './boardActions';
 import { bridgeState, setAgentBridge } from '../agent/host';
+import { Button, Dialog, DialogHeader, Kbd, MenuItem, MenuLabel } from './kit';
 
 type Command = { id: string; group: string; label: string; hint?: string; icon?: ReactNode; keywords?: string; run: () => void };
 
@@ -114,7 +115,7 @@ function CommandMenuInner() {
       group: 'Areas',
       label: `Go to ${t.name || 'Untitled area'}`,
       keywords: t.description,
-      icon: <span className="cmd-swatch" style={{ background: t.color }} />,
+      icon: <span className="area-dot" style={{ background: t.color }} />,
       run: () => {
         const { board } = editor.getState();
         const shape = territoryShape(t, board.items, groupingOf(board).gap);
@@ -136,7 +137,7 @@ function CommandMenuInner() {
   useEffect(() => setActive(0), [q]);
   useEffect(() => inputRef.current?.focus(), []);
   useEffect(() => {
-    listRef.current?.querySelector('.cmd-item.on')?.scrollIntoView({ block: 'nearest' });
+    listRef.current?.querySelector('.ui-menu-item.active')?.scrollIntoView({ block: 'nearest' });
   }, [active]);
 
   const run = (c: Command | undefined) => {
@@ -155,63 +156,50 @@ function CommandMenuInner() {
   const flat = groups.flatMap((g) => g.items);
 
   return (
-    <div className="overlay" onPointerDown={(e) => e.target === e.currentTarget && openCommandMenu(false)}>
-      <div className="cmd" role="dialog" aria-label="Command menu">
-        <div className="cmd-input">
-          <MagnifyingGlass size={18} />
-          <input
-            ref={inputRef}
-            value={q}
-            placeholder="Type a command or an area name…"
-            onChange={(e) => setQ(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'ArrowDown') {
-                e.preventDefault();
-                setActive((a) => Math.min(a + 1, flat.length - 1));
-              } else if (e.key === 'ArrowUp') {
-                e.preventDefault();
-                setActive((a) => Math.max(a - 1, 0));
-              } else if (e.key === 'Enter') {
-                e.preventDefault();
-                run(flat[active]?.c);
-              } else if (e.key === 'Escape') {
-                e.preventDefault();
-                openCommandMenu(false);
-              }
-            }}
-          />
-          <kbd className="kbd">esc</kbd>
-        </div>
-        <div className="cmd-list" ref={listRef}>
-          {!flat.length && <p className="cmd-empty">No command or area matches “{q}”.</p>}
-          {groups.map((g) => (
-            <div key={g.name} className="cmd-group">
-              <div className="cmd-group-name">{g.name}</div>
-              {g.items.map(({ c }) => {
-                const pos = flat.findIndex((f) => f.c === c);
-                return (
-                  <button
-                    type="button"
-                    key={c.id}
-                    className={`cmd-item ${pos === active ? 'on' : ''}`}
-                    onPointerMove={() => setActive(pos)}
-                    onClick={() => run(c)}
-                  >
-                    <span className="cmd-icon">{c.icon}</span>
-                    <span className="cmd-label">{c.label}</span>
-                    {c.hint && <span className="cmd-hint">{c.hint}</span>}
-                  </button>
-                );
-              })}
-            </div>
-          ))}
-        </div>
-        <div className="cmd-foot">
-          <span>↑↓ to move</span>
-          <span>↵ to run</span>
-        </div>
+    <Dialog label="Command menu" onClose={() => openCommandMenu(false)}>
+      <div className="cmd-input">
+        <MagnifyingGlass size={18} />
+        <input
+          ref={inputRef}
+          value={q}
+          placeholder="Type a command or an area name…"
+          aria-label="Search commands and areas"
+          onChange={(e) => setQ(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowDown') {
+              e.preventDefault();
+              setActive((a) => Math.min(a + 1, flat.length - 1));
+            } else if (e.key === 'ArrowUp') {
+              e.preventDefault();
+              setActive((a) => Math.max(a - 1, 0));
+            } else if (e.key === 'Enter') {
+              e.preventDefault();
+              run(flat[active]?.c);
+            } else if (e.key === 'Escape') {
+              e.preventDefault();
+              openCommandMenu(false);
+            }
+          }}
+        />
+        <Kbd>esc</Kbd>
       </div>
-    </div>
+      <div className="cmd-list" ref={listRef}>
+        {!flat.length && <p className="cmd-empty">No command or area matches “{q}”.</p>}
+        {groups.map((g) => (
+          <div key={g.name}>
+            <MenuLabel>{g.name}</MenuLabel>
+            {g.items.map(({ c }) => {
+              const pos = flat.findIndex((f) => f.c === c);
+              return <MenuItem plain key={c.id} icon={c.icon} label={c.label} hint={c.hint} active={pos === active} onPointerMove={() => setActive(pos)} onClick={() => run(c)} />;
+            })}
+          </div>
+        ))}
+      </div>
+      <div className="cmd-foot">
+        <span>↑↓ to move</span>
+        <span>↵ to run</span>
+      </div>
+    </Dialog>
   );
 }
 
@@ -269,31 +257,26 @@ export function ShortcutsSheet() {
   const open = useShell((s) => s.shortcuts);
   if (!open) return null;
   return (
-    <div className="overlay" onPointerDown={(e) => e.target === e.currentTarget && openShortcuts(false)}>
-      <div className="sheet" role="dialog" aria-label="Keyboard shortcuts">
-        <header className="sheet-head">
-          <Keyboard size={18} />
-          <span>Keyboard shortcuts</span>
-          <span className="spacer" />
-          <button type="button" className="btn ghost" onClick={() => openShortcuts(false)}>
-            Close <kbd className="kbd">esc</kbd>
-          </button>
-        </header>
-        <div className="sheet-grid">
-          {SHORTCUTS.map(([group, rows]) => (
-            <section key={group}>
-              <h3>{group}</h3>
-              {rows.map(([label, keys]) => (
-                <div className="shortcut" key={label}>
-                  <span>{label}</span>
-                  <span className="shortcut-keys">{keys}</span>
-                </div>
-              ))}
-            </section>
-          ))}
-        </div>
+    <Dialog wide label="Keyboard shortcuts" onClose={() => openShortcuts(false)}>
+      <DialogHeader icon={<Keyboard size={18} />} title="Keyboard shortcuts">
+        <Button variant="ghost" onClick={() => openShortcuts(false)}>
+          Close <Kbd>esc</Kbd>
+        </Button>
+      </DialogHeader>
+      <div className="shortcut-grid">
+        {SHORTCUTS.map(([group, rows]) => (
+          <section key={group}>
+            <h3>{group}</h3>
+            {rows.map(([label, keys]) => (
+              <div className="shortcut" key={label}>
+                <span>{label}</span>
+                <span className="shortcut-keys">{keys}</span>
+              </div>
+            ))}
+          </section>
+        ))}
       </div>
-    </div>
+    </Dialog>
   );
 }
 

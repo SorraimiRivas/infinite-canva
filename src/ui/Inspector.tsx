@@ -58,6 +58,8 @@ import {
   LinkButton,
   NumberField,
   PaddingGlyph,
+  Panel,
+  PanelHeader,
   RadiusGlyph,
   Row,
   Section,
@@ -86,15 +88,6 @@ function CloseButton({ board }: { board?: boolean }) {
     <IconButton label={board ? 'Close board details' : 'Deselect (Esc)'} onClick={() => (board ? toggleBoardPanel() : actions.select([]))}>
       <X size={14} />
     </IconButton>
-  );
-}
-
-function Badge({ icon: I, children }: { icon: Icon; children: React.ReactNode }) {
-  return (
-    <span className="type-badge">
-      <I size={16} />
-      {children}
-    </span>
   );
 }
 
@@ -134,12 +127,12 @@ function set(item: Item, field: string, patch: Partial<Item>) {
 }
 
 function ItemPanel({ item }: { item: Item }) {
+  const TypeIcon = TYPE_ICON[item.type];
   return (
-    <aside className="inspector">
-      <header>
-        <Badge icon={TYPE_ICON[item.type]}>{itemLabel(item)}</Badge>
+    <Panel className="inspector">
+      <PanelHeader icon={<TypeIcon size={16} />} title={itemLabel(item)}>
         <CloseButton />
-      </header>
+      </PanelHeader>
 
       <ContentSection item={item} />
       <LayoutSection item={item} />
@@ -151,7 +144,7 @@ function ItemPanel({ item }: { item: Item }) {
       <StorySection item={item} />
       <TerritorySection items={[item]} />
       <ArrangeSection ids={[item.id]} locked={item.locked} />
-    </aside>
+    </Panel>
   );
 }
 
@@ -877,16 +870,17 @@ function MultiPanel({ items }: { items: Item[] }) {
   const opacity = items.every((i) => i.opacity === items[0].opacity) ? items[0].opacity : 1;
   const allLocked = items.every((i) => i.locked);
   return (
-    <aside className="inspector">
-      <header>
-        <Badge icon={Stack}>{items.length} selected</Badge>
+    <Panel className="inspector">
+      <PanelHeader icon={<Stack size={16} />} title={`${items.length} selected`}>
         <CloseButton />
-      </header>
-      <p className="ui-hint ui-pad">
-        {Object.entries(counts)
-          .map(([k, n]) => `${n} ${k.toLowerCase()}${n > 1 ? 's' : ''}`)
-          .join(', ')}
-      </p>
+      </PanelHeader>
+      <div className="ui-pad">
+        <Hint>
+          {Object.entries(counts)
+            .map(([k, n]) => `${n} ${k.toLowerCase()}${n > 1 ? 's' : ''}`)
+            .join(', ')}
+        </Hint>
+      </div>
       <Section title="Common">
         <Row label="Opacity">
           <NumberField
@@ -912,7 +906,7 @@ function MultiPanel({ items }: { items: Item[] }) {
       </Section>
       <TerritorySection items={items} />
       <ArrangeSection ids={ids} locked={allLocked} />
-    </aside>
+    </Panel>
   );
 }
 
@@ -920,11 +914,10 @@ function BoardPanel() {
   const board = useEditor((s) => s.board);
   const n = board.order.length;
   return (
-    <aside className="inspector">
-      <header>
-        <Badge icon={MapTrifold}>Board</Badge>
+    <Panel className="inspector">
+      <PanelHeader icon={<MapTrifold size={16} />} title="Board">
         <CloseButton board />
-      </header>
+      </PanelHeader>
       <Section title="Board">
         <Row label="Name">
           <TextInput value={board.name} onChange={(e) => actions.renameBoard(e.target.value)} />
@@ -943,6 +936,6 @@ function BoardPanel() {
           Keyboard shortcuts
         </Button>
       </Section>
-    </aside>
+    </Panel>
   );
 }

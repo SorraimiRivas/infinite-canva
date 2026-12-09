@@ -35,7 +35,7 @@ async function open(): Promise<Page> {
 
 const shapes = async () => (await agent.call('list_items', { type: 'shape' })).json.items as { id: string }[];
 const item = async (id: string) => (await agent.call('get_item', { id })).json.item;
-const zoom = (page: Page) => page.evaluate(() => parseFloat(document.querySelector('.zoom-label')!.textContent!) / 100);
+const zoom = (page: Page) => page.evaluate(() => parseFloat(document.querySelector('.zoom-level')!.textContent!) / 100);
 
 describe('shape tool', () => {
   it('keeps one shape kind active and draws it at the dragged size', async () => {
@@ -44,10 +44,10 @@ describe('shape tool', () => {
 
     // Pick Ellipse from the shape tool's options: it becomes the one checked kind.
     await dock.getByRole('button', { name: 'Rectangle' }).locator('..').getByRole('button', { name: 'Options' }).click();
-    await page.locator('.popup .menu-item', { hasText: 'Ellipse' }).click();
-    await expect.poll(() => dock.getByRole('button', { name: 'Ellipse' }).getAttribute('class')).toContain('on');
+    await page.locator('.ui-popover .ui-menu-item', { hasText: 'Ellipse' }).click();
+    await expect.poll(() => dock.getByRole('button', { name: 'Ellipse' }).getAttribute('aria-pressed')).toBe('true');
     await dock.getByRole('button', { name: 'Ellipse' }).locator('..').getByRole('button', { name: 'Options' }).click();
-    const checked = await page.locator('.popup .menu-item').evaluateAll((els) => els.filter((e) => e.querySelector('.menu-check svg')).map((e) => e.querySelector('.menu-text')!.textContent));
+    const checked = await page.locator('.ui-popover .ui-menu-item').evaluateAll((els) => els.filter((e) => e.querySelector('.ui-menu-check svg')).map((e) => e.querySelector('.ui-menu-text')!.textContent));
     expect(checked).toEqual(['Ellipse']);
     await page.keyboard.press('Escape');
 
@@ -66,8 +66,8 @@ describe('shape tool', () => {
     expect(Math.abs(it.frame[2] * z - 240)).toBeLessThan(3);
     expect(Math.abs(it.frame[3] * z - 160)).toBeLessThan(3);
     // Drawing hands back to Select with the new shape selected.
-    await expect.poll(() => page.locator('.inspector .type-badge').textContent()).toBe('Ellipse');
-    expect(await dock.getByRole('button', { name: 'Select' }).getAttribute('class')).toContain('on');
+    await expect.poll(() => page.locator('.inspector .ui-panel-title').textContent()).toBe('Ellipse');
+    expect(await dock.getByRole('button', { name: 'Select' }).getAttribute('aria-pressed')).toBe('true');
 
     // R switches back to rectangles; Shift keeps the sides equal.
     await page.keyboard.press('r');

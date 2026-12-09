@@ -55,7 +55,7 @@ describe('large pictures', () => {
       expect(Number(await page.locator('.inspector input[aria-label="Height"]').inputValue())).toBe(9000);
 
       // Fold the map away so it cannot sit over the picture, fit the whole picture, then zoom far in.
-      await page.locator('.map-panel.open .map-head').click();
+      await page.locator('.map-panel .map-head').click();
       await page.keyboard.press('Shift+2');
       await page.waitForTimeout(1500);
       const num = async (label: string) => Number(await page.locator(`.inspector input[aria-label="${label}"]`).inputValue());
@@ -79,7 +79,7 @@ describe('large pictures', () => {
       await page.keyboard.down('Control');
       for (let i = 0; i < 60; i++) await page.mouse.wheel(0, -200);
       await page.keyboard.up('Control');
-      await expect.poll(() => page.locator('.zoom-label').textContent()).toContain('800%');
+      await expect.poll(() => page.locator('.zoom-level').textContent()).toContain('800%');
       await page.waitForTimeout(500);
 
       // At 800% each stripe is 16 screen px: a sharp picture shows pure black and pure white.

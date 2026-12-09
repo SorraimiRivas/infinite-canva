@@ -1,22 +1,38 @@
 /**
- * The app's UI kit: every panel control is built from these, styled only by
- * kit.css (classes prefixed `ui-`) on top of the design tokens. One component
- * per job, one look per component, so panels stay consistent and new panels
- * don't need new CSS.
+ * The app's UI kit. Every surface (top bar, dock, view bar, side panels, map
+ * card, menus, dialogs) is built from these components, styled only by kit.css
+ * (classes prefixed `ui-`) on top of the design tokens. One component per job,
+ * one look per component: a new screen composes these and adds layout only.
+ * styles.css holds page layout and the few feature-specific pieces (asset
+ * tiles, the map legend, canvas editors), never a second look for a control.
  */
-import { useEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
-import { Prohibit } from '@phosphor-icons/react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ButtonHTMLAttributes,
+  type HTMLAttributes,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type RefObject,
+  type SelectHTMLAttributes,
+  type TextareaHTMLAttributes,
+} from 'react';
+import { CaretUp, Check, MagnifyingGlass, Prohibit } from '@phosphor-icons/react';
 import { canvasInk, canvasShapeFill, canvasShapeStroke, useTheme } from '../theme/theme';
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
 
 // ---------------------------------------------------------------- layout
 
-export function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
+export function Section({ title, count, action, children }: { title: string; count?: number; action?: ReactNode; children: ReactNode }) {
   return (
     <section className="ui-section">
       <div className="ui-section-head">
-        <h3>{title}</h3>
+        <h3>
+          {title}
+          {count != null && <Count>{count}</Count>}
+        </h3>
         {action}
       </div>
       <div className="ui-section-body">{children}</div>
@@ -99,10 +115,12 @@ export function IconButton({
   children,
   danger,
   on,
+  dot,
+  title,
   ...rest
-}: ButtonHTMLAttributes<HTMLButtonElement> & { label: string; danger?: boolean; on?: boolean }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & { label: string; danger?: boolean; on?: boolean; /** Small accent dot: something here wants attention. */ dot?: boolean }) {
   return (
-    <button type="button" className={cx('ui-icon-button', danger && 'danger', on && 'on')} title={label} aria-label={label} aria-pressed={on} {...rest}>
+    <button type="button" className={cx('ui-icon-button', danger && 'danger', on && 'on', dot && 'dot')} title={title ?? label} aria-label={label} aria-pressed={on} {...rest}>
       {children}
     </button>
   );
@@ -215,13 +233,14 @@ export function NumberField({
 
 // ---------------------------------------------------------------- choices
 
-export function Segmented<T extends string>({
+export function Segmented<T extends string | number | boolean>({
   value,
   options,
   onChange,
   label,
 }: {
   value: T;
+  /** With an `icon` the label becomes the tooltip. */
   options: { value: T; label: string; icon?: ReactNode }[];
   onChange: (v: T) => void;
   label?: string;
@@ -233,7 +252,7 @@ export function Segmented<T extends string>({
           type="button"
           role="radio"
           aria-checked={o.value === value}
-          key={o.value}
+          key={String(o.value)}
           className={o.value === value ? 'on' : ''}
           title={o.label}
           aria-label={o.label}
@@ -251,6 +270,68 @@ export function Toggle({ value, onChange, label }: { value: boolean; onChange: (
     <button type="button" role="switch" aria-checked={value} aria-label={label} className={cx('ui-switch', value && 'on')} onClick={() => onChange(!value)}>
       <span className="ui-switch-knob" />
     </button>
+  );
+}
+
+/** A switch with its own full-width label, for settings whose name is a phrase. */
+export function ToggleRow({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <div className="ui-toggle-row">
+      <span>{label}</span>
+      <Toggle label={label} value={value} onChange={onChange} />
+    </div>
+  );
+}
+
+export function Select({ className, children, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
+  return (
+    <select className={cx('ui-input', 'ui-select', className)} {...rest}>
+      {children}
+    </select>
+  );
+}
+
+/** Range slider. `onChange` fires while dragging, `onCommit` when the drag or key press ends. */
+export function Slider({
+  value,
+  min,
+  max,
+  step = 1,
+  label,
+  onChange,
+  onCommit,
+}: {
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  label: string;
+  onChange: (v: number) => void;
+  onCommit?: (v: number) => void;
+}) {
+  return (
+    <input
+      type="range"
+      className="ui-slider"
+      aria-label={label}
+      style={{ '--fill': `${((value - min) / (max - min)) * 100}%` } as React.CSSProperties}
+      min={min}
+      max={max}
+      step={step}
+      value={value}
+      onChange={(e) => onChange(+e.target.value)}
+      onPointerUp={() => onCommit?.(value)}
+      onKeyUp={() => onCommit?.(value)}
+    />
+  );
+}
+
+export function SearchField({ className, ...rest }: InputHTMLAttributes<HTMLInputElement>) {
+  return (
+    <label className={cx('ui-input', 'ui-search', className)}>
+      <MagnifyingGlass size={14} />
+      <input {...rest} />
+    </label>
   );
 }
 
@@ -357,6 +438,340 @@ export function Chip({ children, color }: { children: ReactNode; color?: string 
   );
 }
 
+/** A row of colour choices; `transparent` shows as "none". */
+export function Swatches({ colors, value, onPick, label }: { colors: readonly string[]; value: string; onPick: (c: string) => void; label?: string }) {
+  return (
+    <div className="ui-swatches" role="radiogroup" aria-label={label}>
+      {colors.map((c) => {
+        const none = c === 'transparent';
+        return (
+          <button
+            key={c}
+            type="button"
+            role="radio"
+            aria-checked={value === c}
+            className={cx('ui-swatch-button', none && 'none', value === c && 'on')}
+            style={none ? undefined : { background: c }}
+            aria-label={none ? 'None' : c}
+            title={none ? 'None' : c}
+            onClick={() => onPick(c)}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+/** A grid of picture choices (text styles): preview on top, name under it. */
+export function Tiles({ children, label }: { children: ReactNode; label?: string }) {
+  return (
+    <div className="ui-tiles" role="radiogroup" aria-label={label}>
+      {children}
+    </div>
+  );
+}
+
+export function Tile({ label, on, onClick, children }: { label: string; on?: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" role="radio" aria-checked={!!on} className={cx('ui-tile', on && 'on')} title={label} onClick={onClick}>
+      {children}
+      <span className="ui-tile-label">{label}</span>
+    </button>
+  );
+}
+
+// ---------------------------------------------------------------- small text
+
+export function Kbd({ children }: { children: ReactNode }) {
+  return <kbd className="ui-kbd">{children}</kbd>;
+}
+
+export function Count({ children }: { children: ReactNode }) {
+  return <span className="ui-count">{children}</span>;
+}
+
+export function Badge({ children, tone, title }: { children: ReactNode; tone?: 'dim' | 'accent'; title?: string }) {
+  return (
+    <span className={cx('ui-badge', tone)} title={title}>
+      {children}
+    </span>
+  );
+}
+
+/** Quiet secondary text beside a title or value. */
+export function Meta({ children, className }: { children: ReactNode; className?: string }) {
+  return <span className={cx('ui-meta', className)}>{children}</span>;
+}
+
+export function StatusDot({ tone }: { tone?: 'ok' | 'warn' }) {
+  return <span className={cx('ui-status-dot', tone)} />;
+}
+
+export function EmptyState({ icon, children }: { icon?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="ui-empty">
+      {icon}
+      <p>{children}</p>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- bars
+
+/** A floating row of tools: the dock and the view bar are both one of these. */
+export function Bar({ label, nav, className, children }: { label: string; nav?: boolean; className?: string; children: ReactNode }) {
+  const Tag = nav ? 'nav' : 'div';
+  return (
+    <Tag className={cx('ui-bar', className)} role={nav ? undefined : 'group'} aria-label={label}>
+      {children}
+    </Tag>
+  );
+}
+
+export function BarButton({
+  label,
+  on,
+  open,
+  text,
+  className,
+  title,
+  children,
+  ...rest
+}: ButtonHTMLAttributes<HTMLButtonElement> & {
+  label: string;
+  /** The chosen tool, or a switched-on toggle. */
+  on?: boolean;
+  /** Its popover is showing. */
+  open?: boolean;
+  /** Holds text (a zoom level) instead of an icon. */
+  text?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      className={cx('ui-bar-button', on && 'on', open && 'open', text && 'text', className)}
+      title={title ?? label}
+      aria-label={label}
+      aria-pressed={on}
+      {...rest}
+    >
+      {children}
+    </button>
+  );
+}
+
+export function BarSeparator() {
+  return <span className="ui-bar-sep" aria-hidden />;
+}
+
+/**
+ * A bar button with a popover of options. With `caret`, a small corner caret
+ * opens it, and so does clicking the button when it is already the chosen
+ * tool (Figma style).
+ */
+export function BarGroup({
+  children,
+  popover,
+  open,
+  onToggle,
+  caret,
+  wide,
+  align,
+}: {
+  children: ReactNode;
+  popover: ReactNode;
+  open: boolean;
+  onToggle: () => void;
+  caret?: boolean;
+  wide?: boolean;
+  align?: 'center' | 'end';
+}) {
+  return (
+    <div
+      className="ui-bar-group"
+      onClickCapture={(e) => {
+        if (!caret || open) return;
+        const t = (e.target as HTMLElement).closest('.ui-bar-button');
+        if (t?.classList.contains('on')) {
+          e.stopPropagation();
+          onToggle();
+        }
+      }}
+    >
+      {children}
+      {caret && (
+        <button type="button" className={cx('ui-bar-caret', open && 'open')} aria-label="Options" title="Options" aria-expanded={open} onClick={onToggle}>
+          <CaretUp size={8} weight="bold" />
+        </button>
+      )}
+      {open && (
+        <Popover wide={wide} align={align}>
+          {popover}
+        </Popover>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- popovers and menus
+
+/** A floating card anchored to its (position: relative) parent. */
+export function Popover({
+  children,
+  side = 'up',
+  align = 'center',
+  wide,
+  role,
+}: {
+  children: ReactNode;
+  side?: 'up' | 'down';
+  align?: 'center' | 'start' | 'end';
+  wide?: boolean;
+  role?: string;
+}) {
+  return (
+    <div className={cx('ui-popover', side, align, wide && 'wide')} role={role}>
+      {children}
+    </div>
+  );
+}
+
+/**
+ * Closes a popover on a press outside `ref` or on Escape. Escape is swallowed
+ * so it only closes the popover (the canvas keeps its tool and selection).
+ */
+export function useDismiss(ref: RefObject<HTMLElement | null>, open: boolean, onClose: () => void) {
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) close.current();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.stopImmediatePropagation();
+      close.current();
+    };
+    window.addEventListener('pointerdown', onDown, true);
+    window.addEventListener('keydown', onKey, true);
+    return () => {
+      window.removeEventListener('pointerdown', onDown, true);
+      window.removeEventListener('keydown', onKey, true);
+    };
+  }, [open, ref]);
+}
+
+/**
+ * One row of a menu. In a menu with ticks every row keeps the tick column so
+ * labels line up; `plain` drops it (command lists, action lists).
+ */
+export function MenuItem({
+  icon,
+  label,
+  hint,
+  checked,
+  active,
+  plain,
+  ...rest
+}: Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> & {
+  icon?: ReactNode;
+  label: string;
+  hint?: ReactNode;
+  checked?: boolean;
+  /** Highlighted by the keyboard. */
+  active?: boolean;
+  plain?: boolean;
+}) {
+  return (
+    <button type="button" className={cx('ui-menu-item', active && 'active')} {...rest}>
+      {!plain && <span className="ui-menu-check">{checked && <Check size={14} weight="bold" />}</span>}
+      {(icon || !plain) && <span className="ui-menu-icon">{icon}</span>}
+      <span className="ui-menu-text">{label}</span>
+      {hint != null && <span className="ui-menu-hint">{hint}</span>}
+    </button>
+  );
+}
+
+export function MenuSeparator() {
+  return <div className="ui-menu-sep" role="separator" />;
+}
+
+export function MenuLabel({ children }: { children: ReactNode }) {
+  return <div className="ui-menu-label">{children}</div>;
+}
+
+/** A labelled control inside a popover (segmented, swatches, a field). */
+export function MenuGroup({ label, children }: { label?: string; children: ReactNode }) {
+  return (
+    <div className="ui-menu-group">
+      {label && <MenuLabel>{label}</MenuLabel>}
+      <div className="ui-menu-control">{children}</div>
+    </div>
+  );
+}
+
+export function MenuNote({ children, tone }: { children: ReactNode; tone?: 'danger' }) {
+  return <p className={cx('ui-menu-note', tone)}>{children}</p>;
+}
+
+export function MenuTips({ items }: { items: ReactNode[] }) {
+  return (
+    <ul className="ui-menu-tips">
+      {items.map((t, i) => (
+        <li key={i}>{t}</li>
+      ))}
+    </ul>
+  );
+}
+
+// ---------------------------------------------------------------- cards, dialogs, toasts
+
+/** A raised floating surface (the map card, action lists). */
+export function Card({ className, children, ...rest }: HTMLAttributes<HTMLDivElement>) {
+  return (
+    <div className={cx('ui-card', className)} {...rest}>
+      {children}
+    </div>
+  );
+}
+
+/** A centred dialog over a dimmed page. Pressing the dimmed area closes it. */
+export function Dialog({ label, onClose, wide, children }: { label: string; onClose: () => void; wide?: boolean; children: ReactNode }) {
+  return (
+    <div className="ui-overlay" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className={cx('ui-dialog', wide && 'wide')} role="dialog" aria-label={label}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export function DialogHeader({ icon, title, children }: { icon?: ReactNode; title: string; children?: ReactNode }) {
+  return (
+    <header className="ui-dialog-head">
+      {icon}
+      <span>{title}</span>
+      <span className="ui-spacer" />
+      {children}
+    </header>
+  );
+}
+
+/** A short confirmation with an optional action ("Undo"). The caller positions it. */
+export function Toast({ children, action }: { children: ReactNode; action?: { label: string; run: () => void } }) {
+  return (
+    <div className="ui-toast" role="status">
+      <span>{children}</span>
+      {action && (
+        <button type="button" onClick={action.run}>
+          {action.label}
+        </button>
+      )}
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------- glyphs
 
 /** Small 12px glyphs for field prefixes that Phosphor has no icon for. */
@@ -401,7 +816,32 @@ export const CurveGlyph = () => (
   </Glyph>
 );
 
+/** Line weight preview for width choices. */
+export const WeightMark = ({ px }: { px: number }) => <i className="ui-weight-mark" style={{ height: Math.max(2, Math.min(10, px * 0.7)) }} />;
+
 // ---------------------------------------------------------------- panels
+
+/** A side panel (library, settings). The app's layout gives it its side and width. */
+export function Panel({ className, children, ...rest }: HTMLAttributes<HTMLElement>) {
+  return (
+    <aside className={cx('ui-panel', className)} {...rest}>
+      {children}
+    </aside>
+  );
+}
+
+/** Sticky panel title with its actions on the right. */
+export function PanelHeader({ icon, title, children }: { icon?: ReactNode; title: ReactNode; children?: ReactNode }) {
+  return (
+    <header className="ui-panel-head">
+      <span className="ui-panel-title">
+        {icon}
+        {title}
+      </span>
+      {children}
+    </header>
+  );
+}
 
 /**
  * Drag handle on a side panel's inner edge. Drag to resize, double-click to

@@ -34,7 +34,7 @@ describe('asset library', () => {
           outside: cards.filter((r) => r.right > panel.right - 4 || r.left < panel.left + 4).length,
           widths: cards.map((r) => Math.round(r.width)),
           squares: thumbs.map((r) => Math.abs(r.width - r.height) < 1.5),
-          counts: [...document.querySelectorAll('.library .asset-group-head .count')].map((el) => el.textContent),
+          counts: [...document.querySelectorAll('.library .asset-group-head .ui-count')].map((el) => el.textContent),
         };
       });
       expect(report.outside).toBe(0);
