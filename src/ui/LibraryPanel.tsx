@@ -1,59 +1,25 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import {
-  ArrowRight,
-  Circle,
   Images,
-  LineSegment,
   MagnifyingGlass,
   Plus,
   Robot,
-  Square,
   Trash,
   UploadSimple,
-  type Icon,
 } from '@phosphor-icons/react';
 import type { AssetMeta, Board, Id } from '../model/types';
 import { actions, useEditor } from '../store/store';
 import { assetUrl } from '../canvas/media';
 import { canvasApi } from '../canvas/CanvasView';
-import { addToLibrary, assetDragType, componentDragType, placeAsset, placeComponent, type ComponentId } from '../canvas/insert';
-
-const COMPONENTS: { id: ComponentId; label: string; icon: Icon }[] = [
-  { id: 'arrow', label: 'Arrow', icon: ArrowRight },
-  { id: 'line', label: 'Line', icon: LineSegment },
-  { id: 'rect', label: 'Rectangle', icon: Square },
-  { id: 'ellipse', label: 'Circle', icon: Circle },
-];
+import { addToLibrary, assetDragType, placeAsset } from '../canvas/insert';
 
 type GroupBy = 'status' | 'territory' | 'type' | 'source';
 const GROUP_LABEL: Record<GroupBy, string> = { status: 'Status', territory: 'Area', type: 'Type', source: 'Source' };
 
-/** Left panel: prebuilt components and the board's asset library. */
+/** Left panel: the board's asset library. */
 export function LibraryPanel() {
   return (
     <aside className="library">
-      <section className="lib-section">
-        <h3>Components</h3>
-        <div className="component-row">
-          {COMPONENTS.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              className="component"
-              draggable
-              title={`${c.label}: click to add, or drag onto the canvas`}
-              aria-label={c.label}
-              onDragStart={(e) => {
-                e.dataTransfer.setData(componentDragType, c.id);
-                e.dataTransfer.effectAllowed = 'copy';
-              }}
-              onClick={() => placeComponent(c.id)}
-            >
-              <c.icon size={18} weight="regular" />
-            </button>
-          ))}
-        </div>
-      </section>
       <AssetsSection />
     </aside>
   );

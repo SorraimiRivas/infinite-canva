@@ -1,5 +1,5 @@
 import { openShortcuts, toggleBoardPanel } from '../store/uiState';
-import type { ArrowItem, Item, PathItem, Source } from '../model/types';
+import type { ArrowItem, Item, PathItem, ShapeKind, Source } from '../model/types';
 import { arrowFromEnds, autoHandles, pathFromWorld, pathNodesWorld, resamplePathNodes } from '../model/curves';
 import { addArrowPoint, clearArrowPoints, deleteArrowPoint, deleteNode, editPath, setLineEdit, setNodeKind, useLineEdit } from '../canvas/tools';
 import { arrowEnds, createSource, domainOf, guessSourceKind, newId, normalizeUrl } from '../model/factory';
@@ -8,6 +8,10 @@ import { actions, editor, useEditor } from '../store/store';
 import { canvasApi } from '../canvas/CanvasView';
 import {
   ArrowClockwise,
+  Circle,
+  Diamond,
+  Square,
+  Triangle,
   ArrowRight,
   BezierCurve,
   CircleHalf,
@@ -94,6 +98,8 @@ function Badge({ icon: I, children }: { icon: Icon; children: React.ReactNode })
   );
 }
 
+const SHAPE_LABEL: Record<ShapeKind, string> = { rect: 'Rectangle', ellipse: 'Ellipse', triangle: 'Triangle', diamond: 'Diamond' };
+
 const TYPE_LABEL: Record<Item['type'], string> = {
   image: 'Image',
   gif: 'GIF',
@@ -119,7 +125,7 @@ export function Inspector() {
 
 function itemLabel(item: Item) {
   if (item.type === 'arrow') return item.startHead === 'none' && item.endHead === 'none' ? 'Line' : 'Arrow';
-  if (item.type === 'shape') return item.shape === 'ellipse' ? 'Ellipse' : 'Rectangle';
+  if (item.type === 'shape') return SHAPE_LABEL[item.shape];
   return TYPE_LABEL[item.type];
 }
 
@@ -290,8 +296,10 @@ function LayoutSection({ item }: { item: Item }) {
         <Segmented
           value={item.shape}
           options={[
-            { value: 'rect', label: 'Rectangle' },
-            { value: 'ellipse', label: 'Ellipse' },
+            { value: 'rect', label: 'Rectangle', icon: <Square size={16} /> },
+            { value: 'ellipse', label: 'Ellipse', icon: <Circle size={16} /> },
+            { value: 'triangle', label: 'Triangle', icon: <Triangle size={16} /> },
+            { value: 'diamond', label: 'Diamond', icon: <Diamond size={16} /> },
           ]}
           onChange={(shape) => set(item, 'shape', { shape })}
         />

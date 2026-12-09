@@ -2,9 +2,9 @@
  * Step 2 tools: arrows that snap item to item, freehand strokes, pen paths
  * and point editing. Each pointer gesture is a small object with move/up.
  */
-import type { ArrowEnd, ArrowItem, Id, Item, PathItem, PathNode, StrokeItem, Vec2 } from '../model/types';
+import type { ArrowEnd, ArrowItem, Id, Item, PathItem, PathNode, ShapeItem, StrokeItem, Vec2 } from '../model/types';
 import { hitItem } from '../model/geometry';
-import { newId } from '../model/factory';
+import { createShape, dragFrame, newId, shapePolygon } from '../model/factory';
 import {
   add,
   arrowControl,
@@ -89,6 +89,17 @@ export function hitTestItem(it: Item, p: Vec2, tol: number): boolean {
       const pts = pathPolyline(it);
       if (it.closed && it.fill !== 'transparent' && pointInPolygon(l, pts)) return true;
       return distToPolyline(l, pts) <= it.strokeWidth / 2 + tol;
+    }
+    case 'shape': {
+      if (!hitItem(it, p, tol)) return false;
+      const l = toItemLocal(it, p);
+      if (it.shape === 'ellipse') {
+        const rx = it.w / 2 + tol;
+        const ry = it.h / 2 + tol;
+        return ((l.x - it.w / 2) / rx) ** 2 + ((l.y - it.h / 2) / ry) ** 2 <= 1;
+      }
+      const poly = shapePolygon(it.shape, it.w, it.h);
+      return !poly || pointInPolygon(l, poly) || distToPolyline(l, [...poly, poly[0]]) <= it.strokeWidth / 2 + tol;
     }
     default:
       return hitItem(it, p, tol);
@@ -204,6 +215,47 @@ export function startArrow(p: Vec2): ToolGesture {
       if (!added) return;
       actions.select([arrow.id]);
       actions.setTool('select');
+    },
+  };
+}
+
+/**
+ * Shape tool: press and drag to draw the chosen shape; the drag sets its size.
+ * Shift keeps equal sides, Alt draws from the centre. A plain click drops a
+ * default-size shape centred on the click.
+ */
+export function startShape(p: Vec2): ToolGesture {
+  const prefs = toolPrefs.getState();
+  const style = { fill: prefs.shapeFill, stroke: prefs.shapeStroke };
+  let shape: ShapeItem | null = null;
+  const frameFor = (q: Vec2, e: { shiftKey: boolean; altKey: boolean }) => dragFrame(p, q, { square: e.shiftKey, fromCenter: e.altKey });
+  const finish = (id: Id) => {
+    actions.select([id]);
+    actions.setTool('select');
+  };
+  return {
+    move(q, e) {
+      if (!shape) {
+        if (len(sub(q, p)) * zoom() < 4) return;
+        shape = createShape(frameFor(q, e), prefs.shapeKind, style);
+        actions.addItems([shape], { select: false });
+        return;
+      }
+      const f = frameFor(q, e);
+      const min = 1 / zoom();
+      actions.updateItems([shape.id], { ...f, w: Math.max(min, f.w), h: Math.max(min, f.h) }, { history: false });
+    },
+    up(q, e) {
+      if (shape) return finish(shape.id);
+      // A click without a drag: a default-size shape centred on the click.
+      const side = 120 / zoom();
+      const made = createShape({ x: q.x - side / 2, y: q.y - side / 2, w: side, h: side }, prefs.shapeKind, style);
+      actions.addItems([made], { select: false });
+      void e;
+      finish(made.id);
+    },
+    cancel() {
+      if (shape) actions.deleteItems([shape.id]);
     },
   };
 }

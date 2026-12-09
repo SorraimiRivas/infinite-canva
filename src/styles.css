@@ -164,6 +164,11 @@ textarea {
   left: 50%;
   transform: translateX(-50%);
 }
+/* An open tool popup sits above the map panel and other floating panels. */
+.dock:has(.popup),
+.zoom-cluster:has(.popup) {
+  z-index: 7;
+}
 .zoom-cluster {
   right: 16px;
   padding: 4px;
@@ -731,32 +736,6 @@ textarea {
 .icon-btn.sm {
   width: 28px;
   height: 28px;
-}
-.component-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
-}
-.component {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  padding: 10px 2px 8px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--surface-sunken);
-  cursor: grab;
-  color: var(--ink);
-}
-.component span {
-  font-size: 10px;
-  color: var(--muted);
-}
-.component:hover {
-  border-color: var(--accent);
-  color: var(--accent);
-  background: var(--accent-soft);
 }
 .search {
   display: flex;
@@ -1859,30 +1838,9 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
 
 
 
-/* Library: components as one compact row */
+/* Library */
 .lib-section {
   padding: 12px;
-}
-.component-row {
-  display: flex;
-  gap: 4px;
-}
-.component-row .component {
-  flex: 1;
-  height: 32px;
-  padding: 0;
-  display: grid;
-  place-items: center;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--surface-sunken);
-  color: var(--ink-muted);
-  transition: color var(--dur-fast), border-color var(--dur-fast), background var(--dur-fast);
-}
-.component-row .component:hover {
-  color: var(--ink);
-  border-color: var(--line-strong);
-  background: var(--surface-hover);
 }
 
 /* Toast */

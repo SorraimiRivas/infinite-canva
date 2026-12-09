@@ -58,7 +58,7 @@ export function App() {
         className={`workspace ${mobile ? 'mobile' : ''} ${drawer ? `drawer-${drawer}` : ''} ${showInspector && !mobile ? 'right-open' : ''}`}
         onClick={(e) => {
           // On phones, placing something from the library returns you to the canvas.
-          if (mobile && drawer === 'library' && (e.target as HTMLElement).closest('.component, .asset')) closeDrawer();
+          if (mobile && drawer === 'library' && (e.target as HTMLElement).closest('.asset')) closeDrawer();
         }}
       >
         {showLibrary && <LibraryPanel />}

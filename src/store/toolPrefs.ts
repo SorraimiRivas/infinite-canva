@@ -1,5 +1,5 @@
 import { createStore, useStore } from 'zustand';
-import type { TextItem } from '../model/types';
+import type { ShapeKind, TextItem } from '../model/types';
 
 /** Options chosen in the dock's tool popups. Applied to newly created items. */
 export interface ToolPrefs {
@@ -18,6 +18,9 @@ export interface ToolPrefs {
   penColor: string;
   penWidth: number;
   penFill: string;
+  shapeKind: ShapeKind;
+  shapeFill: string;
+  shapeStroke: string;
 }
 
 export type TextPresetId = 'sticky' | 'plain' | 'card' | 'dark';
@@ -66,7 +69,13 @@ const defaults: ToolPrefs = {
   penColor: '#1f1d1a',
   penWidth: 3,
   penFill: 'transparent',
+  shapeKind: 'rect',
+  shapeFill: '#dbe6ff',
+  shapeStroke: '#3a6ee8',
 };
+
+export const SHAPE_FILLS = ['transparent', '#dbe6ff', '#fff6c9', '#ffd9d2', '#d8f0e2', '#ece3ff', '#1f1d1a'];
+export const SHAPE_STROKES = ['transparent', '#1f1d1a', '#c8412f', '#e0812b', '#2f8f5b', '#3a6ee8', '#7a4fd6'];
 
 export const STROKE_COLORS = ['#1f1d1a', '#5b5750', '#c8412f', '#e0812b', '#e6c02e', '#2f8f5b', '#3a6ee8', '#7a4fd6'];
 export const STROKE_WIDTHS = [

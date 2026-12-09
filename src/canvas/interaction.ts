@@ -23,6 +23,7 @@ import {
   penDown,
   scaleGeometry,
   startArrow,
+  startShape,
   startBendDrag,
   startEndpointDrag,
   startPartDrag,
@@ -30,7 +31,8 @@ import {
   type ToolGesture,
 } from './tools';
 import { arrowFromEnds, arrowViaWorld, pathNodesWorld } from '../model/curves';
-import { assetDragType, componentDragType, placeAsset, placeComponent, type ComponentId } from './insert';
+import { assetDragType, placeAsset } from './insert';
+import { setToolPrefs } from '../store/toolPrefs';
 import { actions, checkpoint, editor } from '../store/store';
 import { CORNERS, HANDLE, handlePositions, keepsAspect, rotateHandle, type Renderer } from './renderer';
 import { insertFiles, insertLink, insertText, viewportCenter } from './insert';
@@ -284,10 +286,10 @@ export class Interaction {
     }
     if (e.button !== 0) return;
 
-    if (s.tool === 'arrow' || s.tool === 'draw' || s.tool === 'pen') {
+    if (s.tool === 'arrow' || s.tool === 'draw' || s.tool === 'pen' || s.tool === 'shape') {
       e.preventDefault();
       actions.select([]);
-      this.tg = s.tool === 'arrow' ? startArrow(p) : s.tool === 'draw' ? startStroke(p, e) : penDown(p);
+      this.tg = s.tool === 'arrow' ? startArrow(p) : s.tool === 'draw' ? startStroke(p, e) : s.tool === 'shape' ? startShape(p) : penDown(p);
       this.requestOverlay();
       return;
     }
@@ -391,7 +393,7 @@ export class Interaction {
 
     if (!g) {
       const tool = this.state().tool;
-      if (tool === 'arrow' || tool === 'draw' || tool === 'pen') {
+      if (tool === 'arrow' || tool === 'draw' || tool === 'pen' || tool === 'shape') {
         this.setCursor('crosshair');
         return;
       }
@@ -618,12 +620,6 @@ export class Interaction {
   private onDrop = (e: DragEvent) => {
     e.preventDefault();
     const p = this.world(e);
-    const comp = e.dataTransfer?.getData(componentDragType);
-    if (comp) {
-      placeComponent(comp as ComponentId, p);
-      actions.setTool('select');
-      return;
-    }
     const assetId = e.dataTransfer?.getData(assetDragType);
     if (assetId) {
       const meta = this.state().board.assets[assetId];
@@ -764,6 +760,10 @@ export class Interaction {
     else if (k === 'a') actions.setTool('arrow');
     else if (k === 'd') actions.setTool('draw');
     else if (k === 'p') actions.setTool('pen');
+    else if (k === 'r' || k === 'o') {
+      setToolPrefs({ shapeKind: k === 'r' ? 'rect' : 'ellipse' });
+      actions.setTool('shape');
+    }
     else if (k === 'h') actions.setTool('hand');
     else if (k === 't') actions.setTool('text');
     else if (e.key === '!' || (e.shiftKey && e.code === 'Digit1')) this.zoomToFit();

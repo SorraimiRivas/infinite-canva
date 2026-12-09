@@ -101,10 +101,12 @@ export interface LinkItem extends BaseItem {
   radius: number;
 }
 
-/** Prebuilt rectangle / ellipse. */
+export type ShapeKind = 'rect' | 'ellipse' | 'triangle' | 'diamond';
+
+/** Basic shape, drawn by dragging with the shape tool. */
 export interface ShapeItem extends BaseItem {
   type: 'shape';
-  shape: 'rect' | 'ellipse';
+  shape: ShapeKind;
   /** 'transparent' for no fill. */
   fill: string;
   stroke: string;

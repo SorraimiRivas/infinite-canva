@@ -1,6 +1,6 @@
 import type { Item, Vec2 } from '../model/types';
 import type { AssetMeta } from '../model/types';
-import { createArrow, createGif, createImage, createLink, createShape, createText, createVideo, normalizeUrl } from '../model/factory';
+import { createGif, createImage, createLink, createText, createVideo, normalizeUrl } from '../model/factory';
 import { fitSize } from '../model/geometry';
 import { ingestFile } from '../persist/db';
 import { actions, editor } from '../store/store';
@@ -89,22 +89,5 @@ export function insertText(text: string, at: Vec2, opts: { edit?: boolean; cente
 
 export const placeAsset = (m: AssetMeta, at?: Vec2) => placeAssets([m], at);
 
-// ---------- prebuilt components ----------
-
-export type ComponentId = 'arrow' | 'line' | 'rect' | 'ellipse';
-export const componentDragType = 'application/x-ics-component';
 export const assetDragType = 'application/x-ics-asset';
 
-/** Drop a prebuilt component centered on `at`, sized for the current zoom. */
-export function placeComponent(id: ComponentId, at: Vec2 = viewportCenter()) {
-  const zoom = editor.getState().camera.zoom;
-  const u = Math.min(20, Math.max(0.05, 1 / zoom)); // one screen px in world units
-  if (id === 'arrow' || id === 'line') {
-    const half = 100 * u;
-    actions.addItems([createArrow({ x: at.x - half, y: at.y }, { x: at.x + half, y: at.y }, id === 'arrow')]);
-    return;
-  }
-  const w = (id === 'ellipse' ? 160 : 200) * u;
-  const h = (id === 'ellipse' ? 160 : 130) * u;
-  actions.addItems([createShape({ x: at.x - w / 2, y: at.y - h / 2, w, h }, id === 'rect' ? 'rect' : 'ellipse')]);
-}

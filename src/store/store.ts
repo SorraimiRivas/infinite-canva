@@ -6,7 +6,7 @@ import { syncArrows } from '../model/curves';
 import type { Territory } from '../model/types';
 import { computeTerritories, membershipPatches, nextTerritoryColor, territoriesEqual } from '../model/territories';
 
-export type Tool = 'select' | 'hand' | 'text' | 'arrow' | 'draw' | 'pen';
+export type Tool = 'select' | 'hand' | 'text' | 'arrow' | 'draw' | 'pen' | 'shape';
 
 interface Snapshot {
   items: Board['items'];

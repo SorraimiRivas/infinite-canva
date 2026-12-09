@@ -26,6 +26,8 @@ export interface ItemSummary {
   text?: string;
   url?: string;
   linkTitle?: string;
+  /** Kind of shape: rect, ellipse, triangle or diamond. */
+  shape?: string;
   asset?: { id: Id; name: string; mime: string };
   tags?: string[];
   areas?: string[];
@@ -48,6 +50,7 @@ export function summarize(board: Board, it: Item, full = false): ItemSummary {
   if (it.title) s.title = it.title;
   if (it.description) s.description = full ? it.description : clip(it.description, 280);
   if (it.type === 'text') s.text = full ? it.text : clip(it.text, 400);
+  if (it.type === 'shape') s.shape = it.shape;
   if (it.type === 'link') {
     s.url = it.url;
     s.linkTitle = it.linkTitle || domainOf(it.url);

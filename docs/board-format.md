@@ -52,7 +52,7 @@ Item types:
 | `video` | `assetId`, `radius`, `playing`, `muted`, `loop` | yes |
 | `text` | `text`, `fontSize`, `color`, `fill`, `align`, `padding`, `radius` | yes |
 | `link` | `url`, `linkTitle`, `fill`, `color`, `radius` | yes |
-| `shape` | `shape: rect \| ellipse`, `fill`, `stroke`, `strokeWidth`, `radius` | yes |
+| `shape` | `shape: rect \| ellipse \| triangle \| diamond`, `fill`, `stroke`, `strokeWidth`, `radius` | yes |
 | `arrow` | `start`/`end` (`{ itemId?, anchor?, point }`), `bend`, `strokeWidth`, `color`, `dash`, `startHead`/`endHead` (`none \| arrow \| dot`), `label`, optional `via` (extra points, relative to `x`/`y` like `point`) and `curved` (smooth curve through `via`). A line is an arrow with no heads. | yes |
 | `stroke` | `points: [x, y, pressure][]`, `strokeWidth`, `color`, `smoothing` | yes |
 | `path` | `nodes: [{ point, handleIn, handleOut, kind: corner \| smooth \| symmetric }]`, `closed`, `strokeWidth`, `color`, `fill`, `cornerRadius` | yes |

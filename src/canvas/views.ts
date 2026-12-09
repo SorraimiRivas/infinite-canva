@@ -14,7 +14,7 @@ import type {
   VideoItem,
   Vec2,
 } from '../model/types';
-import { domainOf } from '../model/factory';
+import { domainOf, shapePolygon } from '../model/factory';
 import { VGraphics } from './vgraphics';
 import { arrowControl, arrowPoints, isZero, len, lerp, mul, pointAlong, quadAt, sub } from '../model/curves';
 import getStroke from 'perfect-freehand';
@@ -518,7 +518,9 @@ export class ShapeView extends ItemView<ShapeItem> {
   draw(item: ShapeItem) {
     const { w, h } = item;
     const g = this.g.clear();
-    if (item.shape === 'ellipse') g.ellipse(w / 2, h / 2, w / 2, h / 2);
+    const poly = shapePolygon(item.shape, w, h);
+    if (poly) g.poly(poly.flatMap((p) => [p.x, p.y]), true);
+    else if (item.shape === 'ellipse') g.ellipse(w / 2, h / 2, w / 2, h / 2);
     else g.roundRect(0, 0, w, h, Math.min(item.radius, w / 2, h / 2));
     if (item.fill !== 'transparent') g.fill(canvasShapeFill(item.fill));
     if (item.strokeWidth > 0 && item.stroke !== 'transparent')

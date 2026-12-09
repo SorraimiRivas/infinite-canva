@@ -2,6 +2,10 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ArrowUpRight,
   CaretUp,
+  Circle,
+  Diamond,
+  Square,
+  Triangle,
   PenNib,
   Scribble,
   Check,
@@ -23,6 +27,8 @@ import {
   STROKE_COLORS,
   STROKE_WIDTHS,
   MEDIA_SIZES,
+  SHAPE_FILLS,
+  SHAPE_STROKES,
   TEXT_COLORS,
   TEXT_PRESETS,
   TEXT_SIZES,
@@ -31,8 +37,9 @@ import {
   type MediaSizeId,
   type TextPresetId,
 } from '../store/toolPrefs';
+import type { ShapeKind } from '../model/types';
 
-type Menu = 'move' | 'text' | 'arrow' | 'draw' | 'pen' | 'media' | 'link' | 'zoom' | null;
+type Menu = 'move' | 'text' | 'shape' | 'arrow' | 'draw' | 'pen' | 'media' | 'link' | 'zoom' | null;
 const ICON = { size: 20 } as const;
 
 function zoomAtCenter(factor: number) {
@@ -59,12 +66,17 @@ export function Toolbar() {
     const onDown = (e: PointerEvent) => {
       if (!rootRef.current?.contains(e.target as Node)) setMenu(null);
     };
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMenu(null);
+    // Escape closes the popup only, so the canvas keeps the chosen tool.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.stopImmediatePropagation();
+      setMenu(null);
+    };
     window.addEventListener('pointerdown', onDown, true);
-    window.addEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey, true);
     return () => {
       window.removeEventListener('pointerdown', onDown, true);
-      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keydown', onKey, true);
     };
   }, [menu]);
 
@@ -110,6 +122,11 @@ export function Toolbar() {
           >
             <TextT {...ICON} weight={tool === 'text' ? 'bold' : 'regular'} />
           </button>
+        </ToolGroup>
+
+        {/* Shapes: one tool, one active kind */}
+        <ToolGroup open={menu === 'shape'} onCaret={() => toggle('shape')} popup={<ShapeOptions onPick={() => setMenu(null)} />} wide>
+          <ShapeToolButton current={tool} />
         </ToolGroup>
 
         {/* Arrow, draw, pen */}
@@ -496,6 +513,74 @@ function PenOptions() {
           <b>Double-click</b> a path later to edit its points
         </li>
       </ul>
+    </div>
+  );
+}
+
+export const SHAPES: { kind: ShapeKind; label: string; key?: string; icon: typeof Square }[] = [
+  { kind: 'rect', label: 'Rectangle', key: 'R', icon: Square },
+  { kind: 'ellipse', label: 'Ellipse', key: 'O', icon: Circle },
+  { kind: 'triangle', label: 'Triangle', icon: Triangle },
+  { kind: 'diamond', label: 'Diamond', icon: Diamond },
+];
+
+function ShapeToolButton({ current }: { current: Tool }) {
+  const kind = useToolPrefs((s) => s.shapeKind);
+  const s = SHAPES.find((x) => x.kind === kind) ?? SHAPES[0];
+  const on = current === 'shape';
+  return (
+    <button
+      type="button"
+      className={`tool ${on ? 'on' : ''}`}
+      title={`${s.label}${s.key ? ` (${s.key})` : ''}`}
+      aria-label={s.label}
+      onClick={() => actions.setTool(on ? 'select' : 'shape')}
+    >
+      <s.icon {...ICON} weight={on ? 'bold' : 'regular'} />
+    </button>
+  );
+}
+
+function ShapeOptions({ onPick }: { onPick: () => void }) {
+  const p = useToolPrefs((s) => s);
+  return (
+    <div className="options">
+      <div role="radiogroup" aria-label="Shape">
+        {SHAPES.map((s) => (
+          <MenuItem
+            key={s.kind}
+            icon={<s.icon size={18} />}
+            label={s.label}
+            hint={s.key}
+            checked={p.shapeKind === s.kind}
+            onClick={() => {
+              setToolPrefs({ shapeKind: s.kind });
+              actions.setTool('shape');
+              onPick();
+            }}
+          />
+        ))}
+      </div>
+      <div className="menu-sep" />
+      <div className="menu-label">Fill</div>
+      <Swatches colors={SHAPE_FILLS} value={p.shapeFill} onPick={(c) => setToolPrefs({ shapeFill: c })} />
+      <div className="menu-label">Stroke</div>
+      <Swatches colors={SHAPE_STROKES} value={p.shapeStroke} onPick={(c) => setToolPrefs({ shapeStroke: c })} />
+      <p className="menu-note">Drag on the canvas to draw. Shift keeps equal sides, Alt draws from the centre.</p>
+    </div>
+  );
+}
+
+function Swatches({ colors, value, onPick }: { colors: string[]; value: string; onPick: (c: string) => void }) {
+  return (
+    <div className="swatches">
+      {colors.map((c) =>
+        c === 'transparent' ? (
+          <button key={c} type="button" className={`swatch none ${value === c ? 'on' : ''}`} aria-label="None" title="None" onClick={() => onPick(c)} />
+        ) : (
+          <button key={c} type="button" className={`swatch ${value === c ? 'on' : ''}`} style={{ background: c }} aria-label={c} title={c} onClick={() => onPick(c)} />
+        ),
+      )}
     </div>
   );
 }

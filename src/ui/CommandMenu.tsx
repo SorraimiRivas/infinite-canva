@@ -4,6 +4,8 @@ import {
   ArrowCounterClockwise,
   ArrowsOut,
   ArrowUpRight,
+  Circle,
+  Square,
   Cursor,
   DownloadSimple,
   Hand,
@@ -26,6 +28,7 @@ import { canvasApi } from '../canvas/CanvasView';
 import { groupingOf, territoryShape } from '../model/territories';
 import { openCommandMenu, openShortcuts, toggleBoardPanel, toggleFocusMode, toggleLibrary, useShell } from '../store/uiState';
 import { setThemePref } from '../theme/theme';
+import { setToolPrefs } from '../store/toolPrefs';
 import { exportBoard, importBoard } from './boardActions';
 import { bridgeState, setAgentBridge } from '../agent/host';
 
@@ -43,6 +46,8 @@ function staticCommands(): Command[] {
     toolCommand('select', 'Select', 'V', <Cursor {...I} />),
     toolCommand('hand', 'Pan', 'H', <Hand {...I} />),
     toolCommand('text', 'Text note', 'T', <TextT {...I} />),
+    { id: 'tool:rect', group: 'Tools', label: 'Rectangle', hint: 'R', icon: <Square {...I} />, run: () => (setToolPrefs({ shapeKind: 'rect' }), actions.setTool('shape')) },
+    { id: 'tool:ellipse', group: 'Tools', label: 'Ellipse', hint: 'O', icon: <Circle {...I} />, run: () => (setToolPrefs({ shapeKind: 'ellipse' }), actions.setTool('shape')) },
     toolCommand('arrow', 'Arrow', 'A', <ArrowUpRight {...I} />),
     toolCommand('draw', 'Draw', 'D', <Scribble {...I} />),
     toolCommand('pen', 'Pen', 'P', <PenNib {...I} />),
@@ -217,6 +222,7 @@ const SHORTCUTS: [string, [string, string][]][] = [
       ['Select', 'V'],
       ['Pan (or hold Space)', 'H'],
       ['Text note', 'T'],
+      ['Rectangle / Ellipse', 'R / O'],
       ['Arrow', 'A'],
       ['Draw', 'D'],
       ['Pen', 'P'],

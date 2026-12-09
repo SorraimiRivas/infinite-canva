@@ -22,8 +22,10 @@ npm run build    # type check + production build in dist/
   Space (or the Pan tool, or middle/right mouse) to drag the view.
 - Drop or paste images, GIFs (animated) and videos (muted loop), or use the
   media button in the bottom dock.
-- Left panel: prebuilt components (arrow, line, rectangle, circle) to click
-  or drag onto the canvas, and the asset library. The library holds every
+- Shapes: one dock tool holds rectangle, ellipse, triangle and diamond (one
+  active at a time; R and O pick rectangle and ellipse). Drag on the canvas to
+  draw; Shift keeps equal sides, Alt draws from the centre.
+- Left panel: the asset library. It holds every
   file on the board, placed or not (an agent can gather images there for
   you), with search and grouping by status, type, source or territory.
 - Territories: items placed near each other, or connected by arrows, form
