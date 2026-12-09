@@ -35,7 +35,7 @@ async function lineOnBoard() {
   const a = await agent.call('add_note', { text: 'A', x: 0, y: 0, width: 120 });
   const b = await agent.call('add_note', { text: 'B', x: 720, y: 0, width: 120 });
   const line = await agent.call('connect_items', { from: a.json.id, to: b.json.id, style: 'line' });
-  await page.locator('canvas').first().click({ position: { x: 5, y: 400 } });
+  await page.locator('.canvas-host canvas').first().click({ position: { x: 5, y: 400 } });
   await page.keyboard.press('Shift+1');
   await page.waitForTimeout(400);
   return { page, id: line.json.id as string };
@@ -46,7 +46,7 @@ const points = async (id: string) => ((await agent.call('get_item', { id })).jso
 describe('line points', () => {
   it('adds, moves and removes points with the mouse, each step undoable', async () => {
     const { page, id } = await lineOnBoard();
-    const canvas = page.locator('canvas').first();
+    const canvas = page.locator('.canvas-host canvas').first();
     const box = (await canvas.boundingBox())!;
     const overview = await agent.call('get_item', { id });
     const [fx, fy, fw, fh] = overview.json.item.frame;

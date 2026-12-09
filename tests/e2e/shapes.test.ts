@@ -52,7 +52,7 @@ describe('shape tool', () => {
     await page.keyboard.press('Escape');
 
     // Drag up-left from (700, 500) to (460, 340): a 240×160 screen-px ellipse.
-    const box = (await page.locator('canvas').first().boundingBox())!;
+    const box = (await page.locator('.canvas-host canvas').first().boundingBox())!;
     await page.mouse.move(box.x + 700, box.y + 500);
     await page.mouse.down();
     await page.mouse.move(box.x + 600, box.y + 420, { steps: 4 });

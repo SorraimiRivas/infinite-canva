@@ -37,7 +37,7 @@ async function open(url: string, env: Record<string, string> = {}) {
   ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const page = await ctx.newPage();
   await page.goto(url);
-  await page.locator('canvas').first().waitFor();
+  await page.locator('.canvas-host canvas').first().waitFor();
   return page;
 }
 
@@ -92,7 +92,7 @@ describe('agent on the live board', () => {
     // Give autosave a moment, then reload like a user would.
     await page.waitForTimeout(800);
     await page.reload();
-    await page.locator('canvas').first().waitFor();
+    await page.locator('.canvas-host canvas').first().waitFor();
     await connectedTo(agent!);
     const got = await agent!.call('get_item', { id: note.json.id });
     expect(got.isError).toBe(false);
@@ -174,7 +174,7 @@ describe('agent on the live board', () => {
     expect((await agent!.call('add_note', { text: 'from a hosted copy' })).isError).toBe(false);
     // The choice is remembered on reload.
     await page.reload();
-    await page.locator('canvas').first().waitFor();
+    await page.locator('.canvas-host canvas').first().waitFor();
     await connectedTo(agent!);
   });
 
