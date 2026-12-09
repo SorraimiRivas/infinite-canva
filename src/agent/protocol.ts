@@ -18,6 +18,8 @@ export type ServerToApp = { type: 'call'; id: number } & HostMethod;
 
 export type AppToServer =
   | { type: 'hello'; app: typeof APP_NAME; boardId: Id; boardName: string }
+  /** The open board changed: renamed, or another board opened. */
+  | { type: 'board'; boardId: Id; boardName: string }
   | { type: 'result'; id: number; result: unknown }
   | { type: 'error'; id: number; message: string };
 

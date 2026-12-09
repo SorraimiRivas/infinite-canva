@@ -53,7 +53,7 @@ Item types:
 | `text` | `text`, `fontSize`, `color`, `fill`, `align`, `padding`, `radius` | yes |
 | `link` | `url`, `linkTitle`, `fill`, `color`, `radius` | yes |
 | `shape` | `shape: rect \| ellipse`, `fill`, `stroke`, `strokeWidth`, `radius` | yes |
-| `arrow` | `start`/`end` (`{ itemId?, anchor?, point }`), `bend`, `strokeWidth`, `color`, `dash`, `startHead`/`endHead` (`none \| arrow \| dot`), `label`. A line is an arrow with no heads. | yes |
+| `arrow` | `start`/`end` (`{ itemId?, anchor?, point }`), `bend`, `strokeWidth`, `color`, `dash`, `startHead`/`endHead` (`none \| arrow \| dot`), `label`, optional `via` (extra points, relative to `x`/`y` like `point`) and `curved` (smooth curve through `via`). A line is an arrow with no heads. | yes |
 | `stroke` | `points: [x, y, pressure][]`, `strokeWidth`, `color`, `smoothing` | yes |
 | `path` | `nodes: [{ point, handleIn, handleOut, kind: corner \| smooth \| symmetric }]`, `closed`, `strokeWidth`, `color`, `fill`, `cornerRadius` | yes |
 
@@ -61,7 +61,7 @@ Points of `arrow`, `stroke` and `path` are relative to the item's `x, y`.
 `bend` curves an arrow: the curve's midpoint sits `bend` units off the
 straight line (positive = to the left going from start to end). An arrow's
 `start.point` / `end.point` are always kept up to date with where the end
-actually is, so a reader that ignores bindings still draws it correctly.
+actually is, so a reader that ignores bindings still draws it correctly. With `via` points the line runs through them instead and `bend` is ignored; the points keep their world position when connected items move.
 
 An arrow end bound to an item stores that item's id and an anchor in 0..1
 frame coordinates, so the arrow follows the item when it moves. Arrows are how

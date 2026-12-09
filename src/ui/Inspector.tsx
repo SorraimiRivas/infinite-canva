@@ -1,14 +1,16 @@
 import { openShortcuts, toggleBoardPanel } from '../store/uiState';
 import type { ArrowItem, Item, PathItem, Source } from '../model/types';
 import { arrowFromEnds, autoHandles, pathFromWorld, pathNodesWorld, resamplePathNodes } from '../model/curves';
-import { deleteNode, editPath, setNodeKind } from '../canvas/tools';
+import { addArrowPoint, clearArrowPoints, deleteArrowPoint, deleteNode, editPath, setLineEdit, setNodeKind, useLineEdit } from '../canvas/tools';
 import { arrowEnds, createSource, domainOf, guessSourceKind, newId, normalizeUrl } from '../model/factory';
 import { measureTextHeight } from '../canvas/textStyle';
 import { actions, editor, useEditor } from '../store/store';
 import { canvasApi } from '../canvas/CanvasView';
 import {
+  ArrowClockwise,
   ArrowRight,
   BezierCurve,
+  CircleHalf,
   ArrowSquareOut,
   ArrowUpRight,
   FilmStrip,
@@ -19,6 +21,7 @@ import {
   Scribble,
   Shapes,
   Stack,
+  TextAa,
   TextT,
   type Icon,
   ArrowsOut,
@@ -37,7 +40,30 @@ import {
   X,
   Keyboard,
 } from '@phosphor-icons/react';
-import { ColorField, NumberField, Row, Section, TagsField, Segmented, Toggle } from './fields';
+import {
+  Button,
+  ButtonRow,
+  Chip,
+  ColorDot,
+  ColorField,
+  CurveGlyph,
+  FieldGrid,
+  Hint,
+  IconButton,
+  LengthGlyph,
+  LinkButton,
+  NumberField,
+  PaddingGlyph,
+  RadiusGlyph,
+  Row,
+  Section,
+  Segmented,
+  TagsField,
+  TextArea,
+  TextInput,
+  Toggle,
+  WeightGlyph,
+} from './kit';
 
 const TYPE_ICON: Record<Item['type'], Icon> = {
   image: ImageSquare,
@@ -53,15 +79,9 @@ const TYPE_ICON: Record<Item['type'], Icon> = {
 
 function CloseButton({ board }: { board?: boolean }) {
   return (
-    <button
-      type="button"
-      className="btn icon"
-      title={board ? 'Close board details' : 'Deselect (Esc)'}
-      aria-label={board ? 'Close board details' : 'Deselect'}
-      onClick={() => (board ? toggleBoardPanel() : actions.select([]))}
-    >
+    <IconButton label={board ? 'Close board details' : 'Deselect (Esc)'} onClick={() => (board ? toggleBoardPanel() : actions.select([]))}>
       <X size={14} />
-    </button>
+    </IconButton>
   );
 }
 
@@ -108,8 +128,6 @@ function set(item: Item, field: string, patch: Partial<Item>) {
 }
 
 function ItemPanel({ item }: { item: Item }) {
-  const deg = Math.round((item.rotation * 180) / Math.PI);
-  const isFramed = item.type !== 'arrow' && item.type !== 'stroke' && item.type !== 'path';
   return (
     <aside className="inspector">
       <header>
@@ -117,56 +135,13 @@ function ItemPanel({ item }: { item: Item }) {
         <CloseButton />
       </header>
 
-      <Section title="Frame">
-        <div className="grid2">
-          <Row label="X">
-            <NumberField value={item.x} onChange={(x) => set(item, 'x', { x })} />
-          </Row>
-          <Row label="Y">
-            <NumberField value={item.y} onChange={(y) => set(item, 'y', { y })} />
-          </Row>
-          {isFramed && (
-            <>
-              <Row label="W">
-                <NumberField
-                  value={item.w}
-                  min={16}
-                  onChange={(w) => {
-                    if (item.type === 'text') set(item, 'w', { w, h: Math.max(item.h, measureTextHeight({ ...item, w })) });
-                    else if (item.type === 'link' || item.type === 'shape') set(item, 'w', { w });
-                    else set(item, 'w', { w, h: Math.round((w * item.h) / item.w) });
-                  }}
-                />
-              </Row>
-              <Row label="H">
-                <NumberField
-                  value={item.h}
-                  min={16}
-                  onChange={(h) => {
-                    if (item.type === 'text') set(item, 'h', { h: Math.max(h, measureTextHeight(item)) });
-                    else if (item.type === 'link' || item.type === 'shape') set(item, 'h', { h });
-                    else set(item, 'h', { h, w: Math.round((h * item.w) / item.h) });
-                  }}
-                />
-              </Row>
-              <Row label="Rotate" wide>
-                <NumberField value={deg} suffix="°" onChange={(d) => set(item, 'rotation', { rotation: (d * Math.PI) / 180 })} />
-              </Row>
-            </>
-          )}
-          <Row label="Opacity" wide>
-            <NumberField
-              value={Math.round(item.opacity * 100)}
-              min={0}
-              max={100}
-              suffix="%"
-              onChange={(o) => set(item, 'opacity', { opacity: o / 100 })}
-            />
-          </Row>
-        </div>
-      </Section>
-
-      <TypeSection item={item} />
+      <ContentSection item={item} />
+      <LayoutSection item={item} />
+      <TypographySection item={item} />
+      <AppearanceSection item={item} />
+      {item.type === 'arrow' && <EndsSection arrow={item} />}
+      {item.type === 'arrow' && <LinePointsSection arrow={item} />}
+      {item.type === 'path' && <PathSection path={item} />}
       <StorySection item={item} />
       <TerritorySection items={[item]} />
       <ArrangeSection ids={[item.id]} locked={item.locked} />
@@ -174,91 +149,28 @@ function ItemPanel({ item }: { item: Item }) {
   );
 }
 
-function TypeSection({ item }: { item: Item }) {
+/** What the item holds: its text, its link, or how its media plays. */
+function ContentSection({ item }: { item: Item }) {
   switch (item.type) {
-    case 'image':
-    case 'gif':
-    case 'video':
-      return (
-        <Section title="Appearance">
-          <Row label="Radius">
-            <NumberField value={item.radius} min={0} onChange={(radius) => set(item, 'radius', { radius })} />
-          </Row>
-          {item.type === 'gif' && (
-            <Row label="Playing">
-              <Toggle value={item.playing} onChange={(playing) => set(item, 'playing', { playing })} />
-            </Row>
-          )}
-          {item.type === 'video' && (
-            <>
-              <Row label="Playing">
-                <Toggle value={item.playing} onChange={(playing) => set(item, 'playing', { playing })} />
-              </Row>
-              <Row label="Muted">
-                <Toggle value={item.muted} onChange={(muted) => set(item, 'muted', { muted })} />
-              </Row>
-              <Row label="Loop">
-                <Toggle value={item.loop} onChange={(loop) => set(item, 'loop', { loop })} />
-              </Row>
-            </>
-          )}
-        </Section>
-      );
     case 'text':
       return (
         <Section title="Text">
-          <textarea
-            className="field-text"
+          <TextArea
             rows={4}
+            aria-label="Text"
             value={item.text}
             onChange={(e) => {
               const text = e.target.value;
               set(item, 'text', { text, h: Math.max(measureTextHeight({ ...item, text }), 32) });
             }}
           />
-          <Row label="Font size">
-            <NumberField
-              value={item.fontSize}
-              min={4}
-              max={400}
-              onChange={(fontSize) => set(item, 'fontSize', { fontSize, h: measureTextHeight({ ...item, fontSize }) })}
-            />
-          </Row>
-          <Row label="Align">
-            <Segmented
-              value={item.align}
-              options={[
-                { value: 'left', label: 'Left', icon: <TextAlignLeft size={16} /> },
-                { value: 'center', label: 'Center', icon: <TextAlignCenter size={16} /> },
-                { value: 'right', label: 'Right', icon: <TextAlignRight size={16} /> },
-              ]}
-              onChange={(align) => set(item, 'align', { align })}
-            />
-          </Row>
-          <Row label="Text color">
-            <ColorField value={item.color} onChange={(color) => set(item, 'color', { color })} />
-          </Row>
-          <Row label="Background">
-            <ColorField value={item.fill} allowNone onChange={(fill) => set(item, 'fill', { fill })} />
-          </Row>
-          <Row label="Padding">
-            <NumberField
-              value={item.padding}
-              min={0}
-              onChange={(padding) => set(item, 'padding', { padding, h: measureTextHeight({ ...item, padding }) })}
-            />
-          </Row>
-          <Row label="Radius">
-            <NumberField value={item.radius} min={0} onChange={(radius) => set(item, 'radius', { radius })} />
-          </Row>
         </Section>
       );
     case 'link':
       return (
         <Section title="Link">
           <Row label="URL">
-            <input
-              className="field"
+            <TextInput
               defaultValue={item.url}
               onBlur={(e) => {
                 const url = normalizeUrl(e.target.value);
@@ -268,41 +180,251 @@ function TypeSection({ item }: { item: Item }) {
             />
           </Row>
           <Row label="Card title">
-            <input
-              className="field"
+            <TextInput
               value={item.linkTitle}
               placeholder={domainOf(item.url)}
               onChange={(e) => set(item, 'linkTitle', { linkTitle: e.target.value })}
             />
           </Row>
-          <Row label="Background">
-            <ColorField value={item.fill} onChange={(fill) => set(item, 'fill', { fill })} />
-          </Row>
-          <Row label="Text color">
-            <ColorField value={item.color} onChange={(color) => set(item, 'color', { color })} />
-          </Row>
-          <Row label="Radius">
-            <NumberField value={item.radius} min={0} onChange={(radius) => set(item, 'radius', { radius })} />
-          </Row>
-          <a className="btn block" href={item.url} target="_blank" rel="noreferrer noopener">
-            <ArrowSquareOut size={16} />
+          <LinkButton href={item.url} icon={<ArrowSquareOut size={14} />}>
             Open link
-          </a>
+          </LinkButton>
+        </Section>
+      );
+    case 'gif':
+      return (
+        <Section title="Playback">
+          <Row label="Playing">
+            <Toggle value={item.playing} onChange={(playing) => set(item, 'playing', { playing })} />
+          </Row>
+        </Section>
+      );
+    case 'video':
+      return (
+        <Section title="Playback">
+          <Row label="Playing">
+            <Toggle value={item.playing} onChange={(playing) => set(item, 'playing', { playing })} />
+          </Row>
+          <Row label="Muted">
+            <Toggle value={item.muted} onChange={(muted) => set(item, 'muted', { muted })} />
+          </Row>
+          <Row label="Loop">
+            <Toggle value={item.loop} onChange={(loop) => set(item, 'loop', { loop })} />
+          </Row>
+        </Section>
+      );
+    default:
+      return null;
+  }
+}
+
+/** Geometry: where the item is, how big, and its outline (shape, corners, padding). */
+function LayoutSection({ item }: { item: Item }) {
+  const position = (
+    <>
+      <NumberField prefix="X" value={item.x} onChange={(x) => set(item, 'x', { x })} />
+      <NumberField prefix="Y" value={item.y} onChange={(y) => set(item, 'y', { y })} />
+    </>
+  );
+
+  if (item.type === 'arrow') {
+    const { a, b } = arrowEnds(item);
+    const len = Math.round(Math.hypot(b.x - a.x, b.y - a.y));
+    return (
+      <Section title="Layout">
+        <FieldGrid>
+          {position}
+          <NumberField
+            prefix={<LengthGlyph />}
+            label="Length"
+            value={len}
+            min={1}
+            onChange={(l) => {
+              const k = l / (len || 1);
+              set(item, 'length', arrowFromEnds({ ...item, end: { point: item.end.point } }, a, { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k }));
+            }}
+          />
+          {!item.via?.length && (
+            <NumberField
+              prefix={<CurveGlyph />}
+              label="Curve"
+              value={item.bend}
+              onChange={(bend) => set(item, 'bend', arrowFromEnds({ ...item, bend }, a, b))}
+            />
+          )}
+        </FieldGrid>
+      </Section>
+    );
+  }
+
+  if (item.type === 'stroke') {
+    return (
+      <Section title="Layout">
+        <FieldGrid>{position}</FieldGrid>
+      </Section>
+    );
+  }
+
+  if (item.type === 'path') {
+    return (
+      <Section title="Layout">
+        <FieldGrid>
+          {position}
+          <NumberField
+            prefix={<RadiusGlyph />}
+            label="Corner radius"
+            value={item.cornerRadius}
+            min={0}
+            onChange={(cornerRadius) => set(item, 'cornerRadius', { cornerRadius })}
+          />
+        </FieldGrid>
+      </Section>
+    );
+  }
+
+  const deg = Math.round((item.rotation * 180) / Math.PI);
+  const hasRadius = item.type !== 'shape' || item.shape === 'rect';
+  return (
+    <Section title="Layout">
+      {item.type === 'shape' && (
+        <Segmented
+          value={item.shape}
+          options={[
+            { value: 'rect', label: 'Rectangle' },
+            { value: 'ellipse', label: 'Ellipse' },
+          ]}
+          onChange={(shape) => set(item, 'shape', { shape })}
+        />
+      )}
+      <FieldGrid>
+        {position}
+        <NumberField
+          prefix="W"
+          label="Width"
+          value={item.w}
+          min={16}
+          onChange={(w) => {
+            if (item.type === 'text') set(item, 'w', { w, h: Math.max(item.h, measureTextHeight({ ...item, w })) });
+            else if (item.type === 'link' || item.type === 'shape') set(item, 'w', { w });
+            else set(item, 'w', { w, h: Math.round((w * item.h) / item.w) });
+          }}
+        />
+        <NumberField
+          prefix="H"
+          label="Height"
+          value={item.h}
+          min={16}
+          onChange={(h) => {
+            if (item.type === 'text') set(item, 'h', { h: Math.max(h, measureTextHeight(item)) });
+            else if (item.type === 'link' || item.type === 'shape') set(item, 'h', { h });
+            else set(item, 'h', { h, w: Math.round((h * item.w) / item.h) });
+          }}
+        />
+        <NumberField prefix={<ArrowClockwise size={12} />} label="Rotation" value={deg} suffix="°" onChange={(d) => set(item, 'rotation', { rotation: (d * Math.PI) / 180 })} />
+        {hasRadius && (
+          <NumberField prefix={<RadiusGlyph />} label="Corner radius" value={item.radius} min={0} onChange={(radius) => set(item, 'radius', { radius })} />
+        )}
+        {item.type === 'text' && (
+          <NumberField
+            prefix={<PaddingGlyph />}
+            label="Padding"
+            value={item.padding}
+            min={0}
+            onChange={(padding) => set(item, 'padding', { padding, h: measureTextHeight({ ...item, padding }) })}
+          />
+        )}
+      </FieldGrid>
+    </Section>
+  );
+}
+
+/** Size, alignment and colour of the item's text. */
+function TypographySection({ item }: { item: Item }) {
+  if (item.type === 'text') {
+    return (
+      <Section title="Typography">
+        <FieldGrid>
+          <NumberField
+            prefix={<TextAa size={12} />}
+            label="Font size"
+            value={item.fontSize}
+            min={4}
+            max={400}
+            onChange={(fontSize) => set(item, 'fontSize', { fontSize, h: measureTextHeight({ ...item, fontSize }) })}
+          />
+          <Segmented
+            value={item.align}
+            options={[
+              { value: 'left', label: 'Left', icon: <TextAlignLeft size={16} /> },
+              { value: 'center', label: 'Center', icon: <TextAlignCenter size={16} /> },
+              { value: 'right', label: 'Right', icon: <TextAlignRight size={16} /> },
+            ]}
+            onChange={(align) => set(item, 'align', { align })}
+          />
+        </FieldGrid>
+        <Row label="Color">
+          <ColorField value={item.color} onChange={(color) => set(item, 'color', { color })} />
+        </Row>
+      </Section>
+    );
+  }
+  if (item.type === 'link') {
+    return (
+      <Section title="Typography">
+        <Row label="Color">
+          <ColorField value={item.color} onChange={(color) => set(item, 'color', { color })} />
+        </Row>
+      </Section>
+    );
+  }
+  return null;
+}
+
+function OpacityRow({ item }: { item: Item }) {
+  return (
+    <Row label="Opacity">
+      <NumberField
+        prefix={<CircleHalf size={12} />}
+        label="Opacity"
+        value={Math.round(item.opacity * 100)}
+        min={0}
+        max={100}
+        suffix="%"
+        onChange={(o) => set(item, 'opacity', { opacity: o / 100 })}
+      />
+    </Row>
+  );
+}
+
+function WeightField({ item, value, min }: { item: Item; value: number; min: number }) {
+  return (
+    <NumberField
+      prefix={<WeightGlyph />}
+      label="Stroke width"
+      value={value}
+      min={min}
+      step={0.5}
+      onChange={(strokeWidth) => set(item, 'strokeWidth', { strokeWidth } as Partial<Item>)}
+    />
+  );
+}
+
+/** How the item is painted: fill, stroke and opacity. */
+function AppearanceSection({ item }: { item: Item }) {
+  switch (item.type) {
+    case 'text':
+    case 'link':
+      return (
+        <Section title="Appearance">
+          <Row label="Background">
+            <ColorField value={item.fill} allowNone={item.type === 'text'} onChange={(fill) => set(item, 'fill', { fill })} />
+          </Row>
+          <OpacityRow item={item} />
         </Section>
       );
     case 'shape':
       return (
-        <Section title="Shape">
-          <Row label="Shape">
-            <Segmented
-              value={item.shape}
-              options={[
-                { value: 'rect', label: 'Rectangle' },
-                { value: 'ellipse', label: 'Ellipse' },
-              ]}
-              onChange={(shape) => set(item, 'shape', { shape })}
-            />
-          </Row>
+        <Section title="Appearance">
           <Row label="Fill">
             <ColorField value={item.fill} allowNone onChange={(fill) => set(item, 'fill', { fill })} />
           </Row>
@@ -310,46 +432,34 @@ function TypeSection({ item }: { item: Item }) {
             <ColorField value={item.stroke} allowNone onChange={(stroke) => set(item, 'stroke', { stroke })} />
           </Row>
           <Row label="Stroke width">
-            <NumberField value={item.strokeWidth} min={0} step={0.5} onChange={(strokeWidth) => set(item, 'strokeWidth', { strokeWidth })} />
+            <WeightField item={item} value={item.strokeWidth} min={0} />
           </Row>
-          {item.shape === 'rect' && (
-            <Row label="Radius">
-              <NumberField value={item.radius} min={0} onChange={(radius) => set(item, 'radius', { radius })} />
-            </Row>
-          )}
+          <OpacityRow item={item} />
         </Section>
       );
-    case 'arrow': {
-      const heads = [
-        { value: 'none' as const, label: 'None' },
-        { value: 'arrow' as const, label: 'Arrow' },
-        { value: 'dot' as const, label: 'Dot' },
-      ];
-      const { a, b } = arrowEnds(item);
-      const len = Math.round(Math.hypot(b.x - a.x, b.y - a.y));
+    case 'path':
       return (
-        <Section title={itemLabel(item)}>
-          <Row label="Length">
-            <NumberField
-              value={len}
-              min={1}
-              onChange={(l) => {
-                const k = l / (len || 1);
-                set(item, 'length', arrowFromEnds({ ...item, end: { point: item.end.point } }, a, { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k }));
-              }}
-            />
+        <Section title="Appearance">
+          <Row label="Fill">
+            <ColorField value={item.fill} allowNone onChange={(fill) => set(item, 'fill', { fill })} />
           </Row>
-          <Row label="Width">
-            <NumberField value={item.strokeWidth} min={0.5} step={0.5} onChange={(strokeWidth) => set(item, 'strokeWidth', { strokeWidth })} />
-          </Row>
-          <Row label="Color">
+          <Row label="Stroke">
             <ColorField value={item.color} onChange={(color) => set(item, 'color', { color })} />
           </Row>
-          <Row label="Start">
-            <Segmented value={item.startHead} options={heads} onChange={(startHead) => set(item, 'startHead', { startHead })} />
+          <Row label="Stroke width">
+            <WeightField item={item} value={item.strokeWidth} min={0} />
           </Row>
-          <Row label="End">
-            <Segmented value={item.endHead} options={heads} onChange={(endHead) => set(item, 'endHead', { endHead })} />
+          <OpacityRow item={item} />
+        </Section>
+      );
+    case 'arrow':
+      return (
+        <Section title="Appearance">
+          <Row label="Stroke">
+            <ColorField value={item.color} onChange={(color) => set(item, 'color', { color })} />
+          </Row>
+          <Row label="Stroke width">
+            <WeightField item={item} value={item.strokeWidth} min={0.5} />
           </Row>
           <Row label="Style">
             <Segmented
@@ -362,36 +472,17 @@ function TypeSection({ item }: { item: Item }) {
               onChange={(dash) => set(item, 'dash', { dash })}
             />
           </Row>
-          <Row label="Curve">
-            <NumberField
-              value={item.bend}
-              onChange={(bend) => {
-                const next = { ...item, bend };
-                set(item, 'bend', arrowFromEnds(next, a, b));
-              }}
-            />
-          </Row>
-          <Row label="Label">
-            <input className="field" value={item.label} placeholder="then, cuts to…" onChange={(e) => set(item, 'label', { label: e.target.value })} />
-          </Row>
-          <ConnectionInfo arrow={item} />
-          <p className="muted small">Drag the end handles onto items to connect them, or the middle dot to curve. Shift snaps.</p>
+          <OpacityRow item={item} />
         </Section>
       );
-    }
     case 'stroke':
       return (
-        <Section title="Stroke">
-          <Row label="Width">
-            <NumberField
-              value={item.strokeWidth}
-              min={0.5}
-              step={0.5}
-              onChange={(strokeWidth) => set(item, 'strokeWidth', { strokeWidth })}
-            />
-          </Row>
-          <Row label="Color">
+        <Section title="Appearance">
+          <Row label="Stroke">
             <ColorField value={item.color} onChange={(color) => set(item, 'color', { color })} />
+          </Row>
+          <Row label="Stroke width">
+            <WeightField item={item} value={item.strokeWidth} min={0.5} />
           </Row>
           <Row label="Smoothing">
             <NumberField
@@ -402,12 +493,98 @@ function TypeSection({ item }: { item: Item }) {
               onChange={(v) => set(item, 'smoothing', { smoothing: v / 100 })}
             />
           </Row>
-          <p className="muted small">{item.points.length} sampled points</p>
+          <OpacityRow item={item} />
+          <Hint>{item.points.length} sampled points</Hint>
         </Section>
       );
-    case 'path':
-      return <PathSection path={item} />;
+    default:
+      return (
+        <Section title="Appearance">
+          <OpacityRow item={item} />
+        </Section>
+      );
   }
+}
+
+/** Where a line starts and ends: heads, what it connects, and its label. */
+function EndsSection({ arrow }: { arrow: ArrowItem }) {
+  const heads = [
+    { value: 'none' as const, label: 'None' },
+    { value: 'arrow' as const, label: 'Arrow' },
+    { value: 'dot' as const, label: 'Dot' },
+  ];
+  return (
+    <Section title="Ends">
+      <Row label="Start">
+        <Segmented value={arrow.startHead} options={heads} onChange={(startHead) => set(arrow, 'startHead', { startHead })} />
+      </Row>
+      <Row label="End">
+        <Segmented value={arrow.endHead} options={heads} onChange={(endHead) => set(arrow, 'endHead', { endHead })} />
+      </Row>
+      <Row label="Label">
+        <TextInput value={arrow.label} placeholder="then, cuts to…" onChange={(e) => set(arrow, 'label', { label: e.target.value })} />
+      </Row>
+      <ConnectionInfo arrow={arrow} />
+      <Hint>Drag the end handles onto items to connect them, or the middle dot to curve. Shift snaps.</Hint>
+    </Section>
+  );
+}
+
+/** Extra points on a line or arrow: add them with the mouse and drag them anywhere. */
+function LinePointsSection({ arrow }: { arrow: ArrowItem }) {
+  const editing = useLineEdit((s) => s.id === arrow.id);
+  const index = useLineEdit((s) => s.index);
+  const count = arrow.via?.length ?? 0;
+  return (
+    <Section title="Points" action={<span className="ui-section-meta">{count ? `${count} added` : 'None'}</span>}>
+      <Button
+        block
+        pressed={editing}
+        onClick={() => setLineEdit(editing ? null : arrow.id)}
+        title="Show handles to add points and drag them anywhere on the line"
+      >
+        <BezierCurve size={16} />
+        {editing ? 'Done editing points' : 'Edit points'}
+      </Button>
+      {count > 0 && (
+        <Row label="Through points">
+          <Segmented
+            value={arrow.curved ? 'curved' : 'straight'}
+            options={[
+              { value: 'straight', label: 'Straight' },
+              { value: 'curved', label: 'Curved' },
+            ]}
+            onChange={(v) => set(arrow, 'curved', { curved: v === 'curved' })}
+          />
+        </Row>
+      )}
+      {editing && (
+        <>
+          <ButtonRow>
+            <Button onClick={() => addArrowPoint(arrow)} title="Add a point in the middle of the longest segment">
+              <Plus size={14} /> Add point
+            </Button>
+            {index !== null && index < count && (
+              <Button variant="danger" onClick={() => deleteArrowPoint(arrow, index)}>
+                <Trash size={14} /> Delete point
+              </Button>
+            )}
+          </ButtonRow>
+          {count > 0 && (
+            <Button block onClick={() => clearArrowPoints(arrow)}>
+              Remove all points
+            </Button>
+          )}
+          <ul className="ui-tips">
+            <li>Drag a + handle to pull a new point out of the line, or double-click the line to add one right there.</li>
+            <li>Drag points anywhere. Shift keeps 15° steps from the previous point.</li>
+            <li>Double-click a point or press Delete to remove it. Esc or Enter finishes.</li>
+          </ul>
+        </>
+      )}
+      {!editing && count > 0 && <Hint>Drag the square handles on the canvas to move points.</Hint>}
+    </Section>
+  );
 }
 
 function PathSection({ path }: { path: PathItem }) {
@@ -436,37 +613,25 @@ function PathSection({ path }: { path: PathItem }) {
         <Row label="Points">
           <NumberField value={path.nodes.length} min={path.closed ? 3 : 2} max={200} onChange={resample} />
         </Row>
-        <div className="btn-row">
-          <button type="button" className="btn" onClick={() => allKinds('corner')} title="Make every point a sharp corner">
+        <ButtonRow>
+          <Button onClick={() => allKinds('corner')} title="Make every point a sharp corner">
             All corners
-          </button>
-          <button type="button" className="btn" onClick={() => allKinds('smooth')} title="Make every point a smooth curve">
+          </Button>
+          <Button onClick={() => allKinds('smooth')} title="Make every point a smooth curve">
             All curves
-          </button>
-        </div>
+          </Button>
+        </ButtonRow>
         <Row label="Closed">
           <Toggle value={path.closed} onChange={(closed) => set(path, 'closed', { closed })} />
         </Row>
-        <Row label="Radius">
-          <NumberField value={path.cornerRadius} min={0} onChange={(cornerRadius) => set(path, 'cornerRadius', { cornerRadius })} />
-        </Row>
-        <Row label="Width">
-          <NumberField value={path.strokeWidth} min={0} step={0.5} onChange={(strokeWidth) => set(path, 'strokeWidth', { strokeWidth })} />
-        </Row>
-        <Row label="Stroke">
-          <ColorField value={path.color} onChange={(color) => set(path, 'color', { color })} />
-        </Row>
-        <Row label="Fill">
-          <ColorField value={path.fill} allowNone onChange={(fill) => set(path, 'fill', { fill })} />
-        </Row>
-        <button
-          type="button"
-          className={`btn block ${editing ? 'primary' : ''}`}
+        <Button
+          block
+          pressed={editing}
           onClick={() => (editing ? actions.setEditing(null) : editPath(path))}
         >
           <BezierCurve size={16} />
           {editing ? 'Done editing points' : 'Edit points'}
-        </button>
+        </Button>
       </Section>
       {editing && (
         <Section title="Selected point">
@@ -483,14 +648,14 @@ function PathSection({ path }: { path: PathItem }) {
                   onChange={(kind) => setNodeKind(path, node.id, kind)}
                 />
               </Row>
-              <button type="button" className="btn danger" onClick={() => deleteNode(path, node.id)}>
+              <Button variant="danger" onClick={() => deleteNode(path, node.id)}>
                 <Trash size={14} /> Delete point
-              </button>
+              </Button>
             </>
           ) : (
-            <p className="muted small">Click a point to select it.</p>
+            <Hint>Click a point to select it.</Hint>
           )}
-          <ul className="tips">
+          <ul className="ui-tips">
             <li>Drag points and their handles. Alt-drag a handle to break it into a corner.</li>
             <li>Double-click a point to switch corner / curve, or a line to add a point.</li>
             <li>Delete removes the selected point. Esc or Enter finishes.</li>
@@ -510,7 +675,7 @@ function ConnectionInfo({ arrow }: { arrow: ArrowItem }) {
   };
   const from = name(arrow.start.itemId);
   const to = name(arrow.end.itemId);
-  if (!from && !to) return <p className="muted small">Not connected to any item.</p>;
+  if (!from && !to) return <Hint>Not connected to any item.</Hint>;
   return (
     <p className="connection">
       <span>{from ?? 'free end'}</span>
@@ -526,57 +691,55 @@ function StorySection({ item }: { item: Item }) {
   return (
     <Section title="Story">
       <Row label="Title">
-        <input className="field" value={item.title} placeholder="What is this?" onChange={(e) => set(item, 'title', { title: e.target.value })} />
+        <TextInput value={item.title} placeholder="What is this?" onChange={(e) => set(item, 'title', { title: e.target.value })} />
       </Row>
-      <label className="stack">
-        <span className="row-label">Description</span>
-        <textarea
-          className="field-text"
-          rows={4}
+      <Row label="Description" stack>
+        <TextArea
+          rows={3}
           value={item.description}
+          aria-label="Description"
           placeholder="How it fits the flow, what to take from it…"
           onChange={(e) => set(item, 'description', { description: e.target.value })}
         />
-      </label>
-      <Row label="Tags">
+      </Row>
+      <Row label="Tags" stack>
         <TagsField tags={item.tags} onChange={(tags) => set(item, 'tags', { tags })} />
       </Row>
-      <div className="stack">
-        <span className="row-label">Sources</span>
+      <Row label="Sources" stack>
         {item.sources.map((s, i) => (
-          <div className="source" key={s.id}>
-            <input
-              className="field"
+          <div className="ui-source" key={s.id}>
+            <TextInput
               value={s.url}
+              aria-label="Source URL"
               placeholder="https://…"
               onChange={(e) => {
                 const url = e.target.value;
                 updateSources(item.sources.map((x, j) => (j === i ? { ...x, url, kind: guessSourceKind(url) } : x)));
               }}
             />
-            <input
-              className="field"
-              value={s.label ?? ''}
-              placeholder="Label (optional)"
-              onChange={(e) => updateSources(item.sources.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))}
-            />
-            <span className="source-meta">
-              <span className="chip">{s.kind}</span>
+            <div className="ui-inline">
+              <TextInput
+                value={s.label ?? ''}
+                aria-label="Source label"
+                placeholder="Label (optional)"
+                onChange={(e) => updateSources(item.sources.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))}
+              />
+              <Chip>{s.kind}</Chip>
               {normalizeUrl(s.url) && (
-                <a href={normalizeUrl(s.url)!} target="_blank" rel="noreferrer noopener" className="inline-icon">
-                  open <ArrowSquareOut size={12} />
+                <a href={normalizeUrl(s.url)!} target="_blank" rel="noreferrer noopener" className="ui-icon-button" title="Open source" aria-label="Open source">
+                  <ArrowSquareOut size={14} />
                 </a>
               )}
-              <button type="button" className="link-btn" onClick={() => updateSources(item.sources.filter((_, j) => j !== i))} aria-label="Remove source">
-                <X size={12} /> remove
-              </button>
-            </span>
+              <IconButton label="Remove source" onClick={() => updateSources(item.sources.filter((_, j) => j !== i))}>
+                <X size={14} />
+              </IconButton>
+            </div>
           </div>
         ))}
-        <button type="button" className="btn" onClick={() => updateSources([...item.sources, createSource('')])}>
+        <Button onClick={() => updateSources([...item.sources, createSource('')])}>
           <Plus size={14} /> Add source
-        </button>
-      </div>
+        </Button>
+      </Row>
     </Section>
   );
 }
@@ -593,58 +756,54 @@ function TerritorySection({ items }: { items: Item[] }) {
   return (
     <Section title="Area">
       {tids.length > 0 && (
-        <div className="territory-chips">
+        <div className="ui-chip-list">
           {tids.map((id) => (
-            <span key={id} className="territory-chip">
-              <i style={{ background: territories[id].color }} />
+            <Chip key={id} color={territories[id].color}>
               {territories[id].name || 'Untitled'}
               {territories[id].mode === 'manual' && <PushPin size={11} />}
-            </span>
+            </Chip>
           ))}
         </div>
       )}
-      {!tids.length && <p className="muted small">Not in an area yet. Move it near other items, connect it with an arrow, or group it.</p>}
+      {!tids.length && <Hint>Not in an area yet. Move it near other items, connect it with an arrow, or group it.</Hint>}
       {shared && (
         <>
-          <div className="area-name-row">
-            <label className="swatch-input" style={{ background: shared.color }} title="Area colour">
-              <input type="color" value={shared.color} onChange={(e) => actions.updateTerritory(shared.id, { color: e.target.value })} />
-            </label>
-            <input
-              className="field"
+          <div className="ui-inline">
+            <ColorDot label="Area colour" color={shared.color} onChange={(color) => actions.updateTerritory(shared.id, { color })} />
+            <TextInput
               value={shared.name}
               aria-label="Area name"
               placeholder="Name this area"
               onChange={(e) => actions.updateTerritory(shared.id, { name: e.target.value })}
             />
           </div>
-          <textarea
-            className="field-text"
+          <TextArea
             rows={3}
+            aria-label="Area description"
             placeholder="What happens in this part of the story? Agents read this too."
             value={shared.description}
             onChange={(e) => actions.updateTerritory(shared.id, { description: e.target.value })}
           />
         </>
       )}
-      <div className="btn-row">
-        <button type="button" className="btn" title="Make a manual area from the selection" onClick={() => actions.createTerritory(ids)}>
+      <ButtonRow>
+        <Button title="Make a manual area from the selection" onClick={() => actions.createTerritory(ids)}>
           <Plus size={14} />
           New area
-        </button>
+        </Button>
         {shared?.mode === 'auto' && (
-          <button type="button" className="btn" title="Stop this area from following the layout" onClick={() => actions.pinTerritory(shared.id)}>
+          <Button title="Stop this area from following the layout" onClick={() => actions.pinTerritory(shared.id)}>
             <PushPin size={14} />
             Pin
-          </button>
+          </Button>
         )}
         {inManual && (
-          <button type="button" className="btn" onClick={() => actions.removeFromTerritories(ids)}>
+          <Button onClick={() => actions.removeFromTerritories(ids)}>
             <X size={14} />
             Remove
-          </button>
+          </Button>
         )}
-      </div>
+      </ButtonRow>
     </Section>
   );
 }
@@ -652,45 +811,25 @@ function TerritorySection({ items }: { items: Item[] }) {
 function ArrangeSection({ ids, locked }: { ids: string[]; locked: boolean }) {
   return (
     <Section title="Arrange">
-      <div className="icon-row">
-        <IconBtn label="Bring to front ( ] )" onClick={() => actions.reorder(ids, 'front')}>
+      <div className="ui-toolbar">
+        <IconButton label="Bring to front ( ] )" onClick={() => actions.reorder(ids, 'front')}>
           <SelectionForeground size={18} />
-        </IconBtn>
-        <IconBtn label="Send to back ( [ )" onClick={() => actions.reorder(ids, 'back')}>
+        </IconButton>
+        <IconButton label="Send to back ( [ )" onClick={() => actions.reorder(ids, 'back')}>
           <SelectionBackground size={18} />
-        </IconBtn>
-        <IconBtn label="Duplicate (⌘/Ctrl D)" onClick={() => duplicate(ids)}>
+        </IconButton>
+        <IconButton label="Duplicate (⌘/Ctrl D)" onClick={() => duplicate(ids)}>
           <Copy size={18} />
-        </IconBtn>
-        <IconBtn label={locked ? 'Unlock' : 'Lock'} on={locked} onClick={() => actions.updateItems(ids, { locked: !locked })}>
+        </IconButton>
+        <IconButton label={locked ? 'Unlock' : 'Lock'} on={locked} onClick={() => actions.updateItems(ids, { locked: !locked })}>
           {locked ? <Lock size={18} weight="fill" /> : <LockOpen size={18} />}
-        </IconBtn>
-        <span className="spacer" />
-        <IconBtn label="Delete" danger onClick={() => actions.deleteItems(ids)}>
+        </IconButton>
+        <span className="ui-spacer" />
+        <IconButton label="Delete" danger onClick={() => actions.deleteItems(ids)}>
           <Trash size={18} />
-        </IconBtn>
+        </IconButton>
       </div>
     </Section>
-  );
-}
-
-function IconBtn({
-  label,
-  onClick,
-  children,
-  danger,
-  on,
-}: {
-  label: string;
-  onClick: () => void;
-  children: React.ReactNode;
-  danger?: boolean;
-  on?: boolean;
-}) {
-  return (
-    <button type="button" className={`icon-btn ${danger ? 'danger' : ''} ${on ? 'on' : ''}`} title={label} aria-label={label} onClick={onClick}>
-      {children}
-    </button>
   );
 }
 
@@ -715,7 +854,7 @@ function MultiPanel({ items }: { items: Item[] }) {
         <Badge icon={Stack}>{items.length} selected</Badge>
         <CloseButton />
       </header>
-      <p className="muted small pad">
+      <p className="ui-hint ui-pad">
         {Object.entries(counts)
           .map(([k, n]) => `${n} ${k.toLowerCase()}${n > 1 ? 's' : ''}`)
           .join(', ')}
@@ -760,21 +899,21 @@ function BoardPanel() {
       </header>
       <Section title="Board">
         <Row label="Name">
-          <input className="field" value={board.name} onChange={(e) => actions.renameBoard(e.target.value)} />
+          <TextInput value={board.name} onChange={(e) => actions.renameBoard(e.target.value)} />
         </Row>
-        <p className="muted small">
+        <Hint>
           {n} item{n === 1 ? '' : 's'} · saved in this browser
-        </p>
-        <button type="button" className="btn block" onClick={() => canvasApi.interaction?.zoomToFit()}>
+        </Hint>
+        <Button block onClick={() => canvasApi.interaction?.zoomToFit()}>
           <ArrowsOut size={16} />
           Zoom to fit everything
-        </button>
+        </Button>
       </Section>
       <Section title="Help">
-        <button type="button" className="btn block" onClick={() => openShortcuts()}>
+        <Button block onClick={() => openShortcuts()}>
           <Keyboard size={16} />
           Keyboard shortcuts
-        </button>
+        </Button>
       </Section>
     </aside>
   );

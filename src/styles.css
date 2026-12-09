@@ -275,61 +275,25 @@ textarea {
   gap: 8px;
   min-height: 28px;
 }
-.row-label {
-  color: var(--muted);
-  flex: none;
-}
-.row-control {
-  display: flex;
-  justify-content: flex-end;
-  min-width: 0;
-  flex: 1;
-}
-.grid2 {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px 12px;
-}
-.grid2 .row-label {
-  width: 44px;
-}
+
+
+
+
 .stack {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
-.num {
-  display: inline-flex;
-  align-items: center;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--surface-sunken);
-  width: 100%;
-  max-width: 110px;
-}
-.num input {
-  border: 0;
-  background: transparent;
-  width: 100%;
-  padding: 4px 6px;
-  min-width: 0;
-  font-variant-numeric: tabular-nums;
-}
-.num input:focus {
-  outline: none;
-}
-.num:focus-within,
-.field:focus,
-.field-text:focus {
+
+
+
+
+.field:focus {
   border-color: var(--accent);
   outline: none;
 }
-.suffix {
-  color: var(--muted);
-  padding-right: 6px;
-}
-.field,
-.field-text {
+
+.field {
   width: 100%;
   border: 1px solid var(--line);
   border-radius: 6px;
@@ -337,10 +301,7 @@ textarea {
   background: var(--surface-sunken);
   min-width: 0;
 }
-.field-text {
-  resize: vertical;
-  line-height: 1.4;
-}
+
 .color {
   display: inline-flex;
   align-items: center;
@@ -355,10 +316,7 @@ textarea {
   background: none;
   cursor: pointer;
 }
-.mono {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
-}
+
 .small {
   font-size: 11px;
 }
@@ -386,51 +344,15 @@ textarea {
   background: var(--accent);
   color: var(--on-accent);
 }
-.chip {
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: 1px 8px;
-  font-size: 11px;
-  background: var(--surface-sunken);
-  cursor: default;
-}
-button.chip {
-  cursor: pointer;
-}
-.chip.on {
-  background: var(--text);
-  color: var(--on-accent);
-}
-.source {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 8px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-}
-.source-meta {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 11px;
-}
-.source-meta a {
-  color: var(--accent);
-}
-.inline-icon {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-}
-.icon-row {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-.icon-row .spacer {
-  flex: 1;
-}
+
+
+
+
+
+
+
+
+
 .icon-btn {
   display: grid;
   place-items: center;
@@ -511,14 +433,8 @@ button.chip {
 .btn.block {
   width: 100%;
 }
-.btn-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.btn-row.end {
-  justify-content: flex-end;
-}
+
+
 .tips {
   margin: 0;
   padding-left: 16px;
@@ -1193,26 +1109,9 @@ input.legend-name {
   flex: 1;
   accent-color: var(--accent);
 }
-.territory-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 8px;
-}
-.territory-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 8px 3px 6px;
-  border-radius: 999px;
-  background: var(--ground);
-  font-size: 12px;
-}
-.territory-chip i {
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
-}
+
+
+
 
 /* ---------------------------------------------------------------- agent status */
 .agent-status {
@@ -1390,9 +1289,7 @@ select {
   font-size: 12px;
   font-weight: 500;
 }
-.mono {
-  font-family: var(--font-mono);
-}
+
 .topbar {
   height: 44px;
 }
@@ -1431,9 +1328,8 @@ select {
 .btn.icon:not(.on):hover:not(:disabled) {
   color: var(--ink);
 }
-.num,
+
 .field,
-.field-text,
 select,
 .lib-search input {
   border-radius: var(--radius-sm);
@@ -1441,30 +1337,24 @@ select,
   background: var(--surface-sunken);
   transition: border-color var(--dur-fast);
 }
-.num:hover,
+
 .field:hover,
-.field-text:hover,
 select:hover {
   border-color: var(--line-strong);
 }
-.num:focus-within,
+
 .field:focus-visible,
-.field-text:focus-visible,
 select:focus-visible {
   border-color: var(--accent);
   outline: none;
   box-shadow: 0 0 0 1px var(--accent);
 }
-.num {
-  height: var(--control-h);
-}
+
 input::placeholder,
 textarea::placeholder {
   color: var(--ink-faint);
 }
-.field-text {
-  resize: none;
-}
+
 select {
   appearance: none;
   height: var(--control-h);
@@ -1493,23 +1383,11 @@ select option {
   cursor: pointer;
   transition: background var(--dur-pop) var(--ease-out);
 }
-.switch-knob {
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--ink);
-  transition: transform var(--dur-pop) var(--ease-out), background var(--dur-pop);
-}
+
 .switch.on {
   background: var(--accent);
 }
-.switch.on .switch-knob {
-  transform: translateX(12px);
-  background: var(--on-accent);
-}
+
 .switch-row {
   display: flex;
   align-items: center;
@@ -1518,29 +1396,10 @@ select option {
 }
 
 /* Colour swatch (wraps the native picker) */
-.swatch-input {
-  position: relative;
-  width: 18px;
-  height: 18px;
-  flex: none;
-  border-radius: var(--radius-xs);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 16%, transparent);
-  cursor: pointer;
-  overflow: hidden;
-}
-.swatch-input input {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-.swatch-input:focus-within {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
-.swatch-input.none {
-  background: linear-gradient(135deg, transparent 44%, var(--danger) 44%, var(--danger) 56%, transparent 56%), var(--surface-sunken);
-}
+
+
+
+
 
 /* Slider */
 input[type='range'] {
@@ -1964,31 +1823,16 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
   grid-template-columns: 72px minmax(0, 1fr);
   gap: 8px;
 }
-.row-control {
-  justify-content: flex-start;
-}
-.row-control > .field,
-.row-control > .num,
-.row-control > select,
-.row-control > .segmented {
-  width: 100%;
-  max-width: none;
-}
-.grid2 .row {
-  grid-template-columns: 20px minmax(0, 1fr);
-}
-.grid2 .row-label {
-  width: auto;
-}
+
+
+
+
 .field {
   height: var(--control-h);
   padding: 0 8px;
   box-sizing: border-box;
 }
-.field-text {
-  padding: 6px 8px;
-  line-height: 18px;
-}
+
 .icon-btn {
   width: var(--control-h);
   height: var(--control-h);
@@ -2004,75 +1848,16 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
 .icon-btn.danger {
   color: var(--danger);
 }
-.btn-row {
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.area-name-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.area-name-row .field {
-  flex: 1;
-}
-.tags-field {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-  width: 100%;
-  min-height: var(--control-h);
-  padding: 3px 4px;
-  box-sizing: border-box;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--surface-sunken);
-}
-.tags-field:focus-within {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
-}
-.tags-field input {
-  flex: 1;
-  min-width: 60px;
-  height: 20px;
-  border: 0;
-  outline: none;
-  background: transparent;
-  padding: 0 4px;
-}
-.tag-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  height: 20px;
-  padding: 0 2px 0 7px;
-  border-radius: var(--radius-xs);
-  background: var(--surface-hover);
-  font-size: 12px;
-}
-.tag-chip button {
-  display: grid;
-  place-items: center;
-  width: 16px;
-  height: 16px;
-  padding: 0;
-  border: 0;
-  border-radius: 3px;
-  background: transparent;
-  color: var(--ink-faint);
-  cursor: pointer;
-  font-size: 13px;
-  line-height: 1;
-}
-.tag-chip button:hover {
-  color: var(--ink);
-  background: color-mix(in srgb, var(--ink) 10%, transparent);
-}
-.territory-chip {
-  background: var(--surface-hover);
-}
+
+
+
+
+
+
+
+
+
+
 
 /* Library: components as one compact row */
 .lib-section {
@@ -2211,19 +1996,12 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
 .row {
   grid-template-columns: 84px minmax(0, 1fr);
 }
-.grid2 .row {
-  grid-template-columns: auto minmax(0, 1fr);
-}
+
 .empty-action span {
   text-align: left;
 }
-.grid2 .row {
-  grid-template-columns: 14px minmax(0, 1fr);
-}
-.grid2 .row.wide {
-  grid-column: span 2;
-  grid-template-columns: 84px minmax(0, 1fr);
-}
+
+
 
 /* ───────── Map mode (slice 4): the New World chart ───────── */
 .stage {

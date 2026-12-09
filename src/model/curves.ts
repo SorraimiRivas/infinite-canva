@@ -83,12 +83,70 @@ export function resolveArrowEnds(arrow: ArrowItem, items: Record<Id, Item>): { a
   let b = { x: arrow.x + arrow.end.point.x, y: arrow.y + arrow.end.point.y };
   const ca = canBind(sItem) ? center(sItem) : a;
   const cb = canBind(eItem) ? center(eItem) : b;
-  const ctrl = arrowControl(ca, cb, arrow.bend);
   const gap = 6 + arrow.strokeWidth;
+  const via = arrowViaWorld(arrow);
+  if (via.length) {
+    // Ends leave their items toward the nearest extra point.
+    if (canBind(sItem)) a = exitPoint(sItem, via[0], gap);
+    if (canBind(eItem)) b = exitPoint(eItem, via[via.length - 1], gap);
+    return { a, b };
+  }
+  const ctrl = arrowControl(ca, cb, arrow.bend);
   const aim = (other: Vec2) => (arrow.bend ? ctrl : other);
   if (canBind(sItem)) a = exitPoint(sItem, aim(cb), gap);
   if (canBind(eItem)) b = exitPoint(eItem, aim(ca), gap);
   return { a, b };
+}
+
+/** An arrow's extra points in world space. */
+export function arrowViaWorld(arrow: ArrowItem): Vec2[] {
+  return (arrow.via ?? []).map((v) => ({ x: arrow.x + v.x, y: arrow.y + v.y }));
+}
+
+/** Centripetal-free (uniform) Catmull-Rom curve through `pts`. */
+export function catmullRom(pts: Vec2[], steps = 12): Vec2[] {
+  if (pts.length < 3) return pts;
+  const out: Vec2[] = [pts[0]];
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const p0 = pts[Math.max(0, i - 1)];
+    const p1 = pts[i];
+    const p2 = pts[i + 1];
+    const p3 = pts[Math.min(pts.length - 1, i + 2)];
+    for (let k = 1; k <= steps; k++) {
+      const t = k / steps;
+      const t2 = t * t;
+      const t3 = t2 * t;
+      const f = (a: number, b: number, c: number, d: number) =>
+        0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
+      out.push({ x: f(p0.x, p1.x, p2.x, p3.x), y: f(p0.y, p1.y, p2.y, p3.y) });
+    }
+  }
+  return out;
+}
+
+/**
+ * The line an arrow draws, from `a` to `b` through its extra points (offset by
+ * `origin`: the arrow's x, y for world space, zero for its local space).
+ */
+export function arrowPoints(arrow: ArrowItem, a: Vec2, b: Vec2, origin: Vec2 = { x: arrow.x, y: arrow.y }, steps = 24): Vec2[] {
+  const via = arrow.via ?? [];
+  if (!via.length) return arrowPolyline(a, b, arrow.bend, steps);
+  const ctrl = [a, ...via.map((v) => add(v, origin)), b];
+  return arrow.curved ? catmullRom(ctrl, Math.max(4, Math.round(steps / 2))) : ctrl;
+}
+
+/** Point a fraction `t` of the way along a polyline, by length. */
+export function pointAlong(pts: Vec2[], t: number): Vec2 {
+  if (pts.length === 1) return pts[0];
+  let total = 0;
+  for (let i = 1; i < pts.length; i++) total += len(sub(pts[i], pts[i - 1]));
+  let left = total * t;
+  for (let i = 1; i < pts.length; i++) {
+    const l = len(sub(pts[i], pts[i - 1]));
+    if (left <= l || i === pts.length - 1) return lerp(pts[i - 1], pts[i], l ? Math.min(1, left / l) : 0);
+    left -= l;
+  }
+  return pts[pts.length - 1];
 }
 
 /** Polyline through the arrow's curve, in world space. */
@@ -101,11 +159,14 @@ export function arrowPolyline(a: Vec2, b: Vec2, bend: number, steps = 24): Vec2[
 /** Rebuild the arrow's frame and cached points from world end points. */
 export function arrowFromEnds(arrow: ArrowItem, a: Vec2, b: Vec2, ends: { start?: ArrowEnd; end?: ArrowEnd } = {}): ArrowItem {
   const pad = 2;
-  const box = boundsOfPoints(arrowPolyline(a, b, arrow.bend));
+  // Extra points keep their world position while the frame moves around them.
+  const via = arrowViaWorld(arrow);
+  const box = boundsOfPoints(arrowPoints(arrow, a, b));
   const x = box.x - pad;
   const y = box.y - pad;
   return {
     ...arrow,
+    ...(arrow.via ? { via: via.map((v) => ({ x: v.x - x, y: v.y - y })) } : {}),
     x,
     y,
     w: box.w + pad * 2,

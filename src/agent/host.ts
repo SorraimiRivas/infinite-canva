@@ -55,6 +55,14 @@ function connectBridge() {
   let timer: number | undefined;
   let delay = 2000;
   let stopped = false;
+  // Tell the server when the open board is renamed or switched, so what it reports stays current.
+  let sentBoard = '';
+  const unsubBoard = editor.subscribe((st) => {
+    const key = `${st.board.id}\n${st.board.name}`;
+    if (key === sentBoard || bridgeState.getState().status !== 'connected') return;
+    sentBoard = key;
+    send({ type: 'board', boardId: st.board.id, boardName: st.board.name });
+  });
 
   const connect = () => {
     if (stopped) return;
@@ -65,6 +73,7 @@ function connectBridge() {
       delay = 2000;
       bridgeState.setState({ status: 'connected' });
       const b = editor.getState().board;
+      sentBoard = `${b.id}\n${b.name}`;
       send({ type: 'hello', app: APP_NAME, boardId: b.id, boardName: b.name });
     };
     sock.onmessage = (e) => {
@@ -94,6 +103,7 @@ function connectBridge() {
   connect();
   return () => {
     stopped = true;
+    unsubBoard();
     clearTimeout(timer);
     ws?.close();
   };
@@ -122,10 +132,13 @@ async function handle(msg: ServerToApp): Promise<unknown> {
     case 'getAsset':
       return assetImage(msg.params.id, msg.params.maxSide ?? 1024);
     case 'snapshot': {
-      const r = regionOf(editor.getState().board, msg.params);
+      const board = editor.getState().board;
+      const r = regionOf(board, msg.params);
       if (!r) throw new OpError('Nothing to show: the board or selection is empty.');
       const renderer = canvasApi.renderer;
       if (!renderer) throw new OpError('The canvas is not ready yet.');
+      // Media the agent just added may still be decoding; don't send a picture of grey boxes.
+      await renderer.whenMediaReady(board, r);
       return renderer.snapshot(r, msg.params.maxSide ?? 1280, msg.params.showAreas ?? true);
     }
   }

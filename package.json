@@ -9,7 +9,9 @@
     "preview": "vite preview",
     "typecheck": "tsc && tsc -p mcp",
     "build:mcp": "esbuild mcp/server.ts --bundle --platform=node --format=esm --target=node20 --outfile=mcp/dist/server.mjs --external:bufferutil --external:utf-8-validate --banner:js=\"import { createRequire } from 'module'; const require = createRequire(import.meta.url);\"",
-    "mcp": "node mcp/dist/server.mjs"
+    "mcp": "node mcp/dist/server.mjs",
+    "test": "vitest run",
+    "test:e2e": "vitest run --config tests/e2e/vitest.config.ts"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.1",
@@ -32,8 +34,10 @@
     "@types/ws": "^8.18.2",
     "@vitejs/plugin-react": "^6.3.1",
     "esbuild": "^0.28.2",
+    "playwright": "^1.63.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.2",
+    "vitest": "^5.1.2",
     "ws": "^8.23.1",
     "zod": "^4.6.7"
   }

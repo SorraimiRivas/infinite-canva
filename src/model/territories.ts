@@ -191,7 +191,7 @@ export interface TerritoryShape {
   /** Closed outlines, world units. */
   loops: Vec2[][];
   bounds: Rect;
-  /** Where the label goes: center of the largest outline. */
+  /** Where the label goes: on the top edge of the largest outline, above the items, so it never covers them. */
   labelAt: Vec2;
   /** Cache key: changes when the outline would change. */
   key: string;
@@ -260,11 +260,19 @@ export function territoryShape(t: Territory, items: Record<Id, Item>, gap: numbe
   const shape: TerritoryShape = {
     loops: shapes,
     bounds: unionRects(shapes.map(boundsOf)) ?? b,
-    labelAt: { x: lb.x + lb.w / 2, y: lb.y + lb.h / 2 },
+    labelAt: topEdgeAt(biggest, lb),
     key,
   };
   shapeCache.set(t.id, shape);
   return shape;
+}
+
+/** Point on the outline's top edge near its horizontal middle (the label sits there, over the border, not over items). */
+function topEdgeAt(loop: Vec2[] | undefined, lb: Rect): Vec2 {
+  const cx = lb.x + lb.w / 2;
+  let y = Infinity;
+  for (const p of loop ?? []) if (Math.abs(p.x - cx) <= lb.w * 0.2 && p.y < y) y = p.y;
+  return { x: cx, y: Number.isFinite(y) ? y : lb.y };
 }
 
 function boundsOf(pts: Vec2[]): Rect {

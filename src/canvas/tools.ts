@@ -9,7 +9,8 @@ import {
   add,
   arrowControl,
   arrowFromEnds,
-  arrowPolyline,
+  arrowPoints,
+  arrowViaWorld,
   autoHandles,
   canBind,
   cubicAt,
@@ -22,6 +23,7 @@ import {
   pathNodesWorld,
   pathPolyline,
   pathSegments,
+  pointAlong,
   quadAt,
   resolveArrowEnds,
   splitCubic,
@@ -29,6 +31,7 @@ import {
 } from '../model/curves';
 import { actions, checkpoint, editor } from '../store/store';
 import { toolPrefs } from '../store/toolPrefs';
+import { createStore, useStore } from 'zustand';
 
 export interface ToolGesture {
   /** `samples` holds every pointer position the browser coalesced into this event, in world space. */
@@ -67,10 +70,10 @@ function pointInPolygon(p: Vec2, poly: Vec2[]) {
 export function hitTestItem(it: Item, p: Vec2, tol: number): boolean {
   switch (it.type) {
     case 'arrow': {
-      const pts = arrowPolyline(
+      const pts = arrowPoints(
+        it,
         { x: it.x + it.start.point.x, y: it.y + it.start.point.y },
         { x: it.x + it.end.point.x, y: it.y + it.end.point.y },
-        it.bend,
       );
       return distToPolyline(p, pts) <= it.strokeWidth / 2 + tol;
     }
@@ -229,11 +232,121 @@ export function startEndpointDrag(arrow: ArrowItem, which: 'start' | 'end'): Too
   };
 }
 
-/** World position of an arrow's middle handle (on the curve). */
+/** World position of an arrow's middle (on the line): its label and bend handle sit here. */
 export function arrowMidHandle(arrow: ArrowItem): Vec2 {
   const a = { x: arrow.x + arrow.start.point.x, y: arrow.y + arrow.start.point.y };
   const b = { x: arrow.x + arrow.end.point.x, y: arrow.y + arrow.end.point.y };
+  if (arrow.via?.length) return pointAlong(arrowPoints(arrow, a, b), 0.5);
   return arrow.bend ? quadAt(a, arrowControl(a, b, arrow.bend), b, 0.5) : lerp(a, b, 0.5);
+}
+
+// ---------------------------------------------------------------- line points
+
+/**
+ * Point editing on a line or arrow: which one is in "Edit points" mode and
+ * which of its extra points is selected (index into `via`).
+ */
+export const lineEdit = createStore<{ id: Id | null; index: number | null }>(() => ({ id: null, index: null }));
+export const useLineEdit = <T>(sel: (s: { id: Id | null; index: number | null }) => T) => useStore(lineEdit, sel);
+export const setLineEdit = (id: Id | null) => lineEdit.setState({ id, index: null });
+
+/** World control polygon: start, extra points, end. */
+export function arrowControlPoints(arrow: ArrowItem): Vec2[] {
+  const a = { x: arrow.x + arrow.start.point.x, y: arrow.y + arrow.start.point.y };
+  const b = { x: arrow.x + arrow.end.point.x, y: arrow.y + arrow.end.point.y };
+  return [a, ...arrowViaWorld(arrow), b];
+}
+
+/** Where a new point can be dragged out of each segment (between control points). */
+export function arrowInsertHandles(arrow: ArrowItem): Vec2[] {
+  const ctrl = arrowControlPoints(arrow);
+  if (!arrow.via?.length && arrow.bend) return [arrowMidHandle(arrow)];
+  return ctrl.slice(1).map((q, i) => lerp(ctrl[i], q, 0.5));
+}
+
+/** Rebuild an arrow from new world extra points (ends re-aim at them). */
+function withVia(arrow: ArrowItem, worldVia: Vec2[], extra: Partial<ArrowItem> = {}): ArrowItem {
+  const next = { ...arrow, ...extra, via: worldVia.map((v) => ({ x: v.x - arrow.x, y: v.y - arrow.y })) } as ArrowItem;
+  if (!worldVia.length) delete next.via;
+  const { a, b } = resolveArrowEnds(next, st().board.items);
+  return arrowFromEnds(next, a, b);
+}
+
+/** Insert a point into segment `seg` (0 = after the start) at world `p`. */
+export function insertArrowPoint(arrow: ArrowItem, seg: number, p: Vec2): ArrowItem {
+  const via = arrowViaWorld(arrow);
+  // A curved line without points keeps its look: it becomes a smooth curve through the new point.
+  const extra: Partial<ArrowItem> = !via.length && arrow.bend ? { bend: 0, curved: true } : {};
+  via.splice(Math.max(0, Math.min(seg, via.length)), 0, { x: Math.round(p.x), y: Math.round(p.y) });
+  return withVia(arrow, via, extra);
+}
+
+/** Segment of the control polygon nearest to `p`. */
+export function nearestArrowSegment(arrow: ArrowItem, p: Vec2): number {
+  const ctrl = arrowControlPoints(arrow);
+  let best = 0;
+  let bd = Infinity;
+  for (let i = 1; i < ctrl.length; i++) {
+    const d = distToPolyline(p, [ctrl[i - 1], ctrl[i]]);
+    if (d < bd) {
+      bd = d;
+      best = i - 1;
+    }
+  }
+  return best;
+}
+
+export function deleteArrowPoint(arrow: ArrowItem, index: number) {
+  const via = arrowViaWorld(arrow);
+  if (index < 0 || index >= via.length) return;
+  via.splice(index, 1);
+  actions.updateItems([arrow.id], withVia(arrow, via));
+  lineEdit.setState({ index: null });
+}
+
+export function clearArrowPoints(arrow: ArrowItem) {
+  actions.updateItems([arrow.id], withVia(arrow, []));
+  lineEdit.setState({ index: null });
+}
+
+/** Add a point in the middle of the longest segment (the inspector's "Add point"). */
+export function addArrowPoint(arrow: ArrowItem) {
+  const ctrl = arrowControlPoints(arrow);
+  let seg = 0;
+  for (let i = 1; i < ctrl.length; i++) if (len(sub(ctrl[i], ctrl[i - 1])) > len(sub(ctrl[seg + 1], ctrl[seg]))) seg = i - 1;
+  const at = !arrow.via?.length && arrow.bend ? arrowMidHandle(arrow) : lerp(ctrl[seg], ctrl[seg + 1], 0.5);
+  actions.updateItems([arrow.id], insertArrowPoint(arrow, seg, at));
+  lineEdit.setState({ index: seg });
+}
+
+/** Drag one of an arrow's points. Shift keeps it at 15° steps from the previous point. */
+export function startArrowPointDrag(arrow: ArrowItem, index: number, started = false): ToolGesture {
+  lineEdit.setState({ index });
+  return {
+    move(p, e) {
+      if (!started) {
+        started = true;
+        checkpoint();
+      }
+      const cur = st().board.items[arrow.id] as ArrowItem | undefined;
+      if (!cur || cur.type !== 'arrow') return;
+      const via = arrowViaWorld(cur);
+      if (!via[index]) return;
+      const prev = arrowControlPoints(cur)[index];
+      const q = e.shiftKey ? snapAngle(prev, p) : p;
+      via[index] = { x: Math.round(q.x), y: Math.round(q.y) };
+      actions.updateItems([cur.id], withVia(cur, via), { history: false });
+    },
+    up() {},
+  };
+}
+
+/** Pull a new point out of segment `seg` and keep dragging it. */
+export function startArrowPointInsert(arrow: ArrowItem, seg: number, p: Vec2): ToolGesture {
+  checkpoint();
+  actions.updateItems([arrow.id], insertArrowPoint(arrow, seg, p), { history: false });
+  const drag = startArrowPointDrag(st().board.items[arrow.id] as ArrowItem, seg, true);
+  return { move: (q, e) => drag.move(q, e), up: (q, e) => drag.up(q, e) };
 }
 
 /** Drag the middle handle to bend the arrow into a curve. */

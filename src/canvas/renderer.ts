@@ -2,8 +2,8 @@ import { Application, Container, Graphics, Rectangle, Text } from 'pixi.js';
 import { canvasTheme } from '../theme/theme';
 import { groupingOf, territoryShape } from '../model/territories';
 import type { Board, Camera, Id, Item, PathItem, Vec2 } from '../model/types';
-import { add, arrowPolyline, pathNodesWorld, pathPolyline, resolveArrowEnds } from '../model/curves';
-import { arrowMidHandle } from './tools';
+import { add, arrowPoints, arrowViaWorld, pathNodesWorld, pathPolyline, resolveArrowEnds } from '../model/curves';
+import { arrowInsertHandles, arrowMidHandle, lineEdit } from './tools';
 import { aabb, corners, unionRects, type Rect } from '../model/geometry';
 import { createView, type ItemView } from './views';
 import { arrowEnds } from '../model/factory';
@@ -197,7 +197,7 @@ export class Renderer {
       const ea = it.end.itemId && areaOf.get(it.end.itemId);
       if (!sa || !ea || sa === ea) continue;
       const { a, b } = resolveArrowEnds(it, board.items);
-      const pts = arrowPolyline(a, b, it.bend);
+      const pts = arrowPoints(it, a, b);
       let carry = 0;
       for (let i = 0; i + 1 < pts.length; i++) {
         const p = pts[i];
@@ -242,7 +242,41 @@ export class Renderer {
    * Render a world rect to a JPEG for agents. Areas are drawn fully when
    * `showAreas`, whatever the current zoom.
    */
+  /** Grow `r` so area names on the border of areas inside it are in the picture too. */
+  private withAreaLabels(r: Rect): Rect {
+    const board = this.lastBoard;
+    if (!board) return r;
+    const { gap } = groupingOf(board);
+    const extra: Rect[] = [];
+    for (const t of Object.values(board.territories)) {
+      const inside = t.memberIds.some((id) => {
+        const it = board.items[id];
+        if (!it) return false;
+        const b = aabb(it);
+        return b.x < r.x + r.w && r.x < b.x + b.w && b.y < r.y + r.h && r.y < b.y + b.h;
+      });
+      const shape = inside ? territoryShape(t, board.items, gap) : null;
+      // Room for the label straddling the top edge (its size in world units depends on the final scale; 60 covers it).
+      if (shape) extra.push({ x: shape.labelAt.x - 10, y: shape.labelAt.y - 60, w: 20, h: 60 });
+    }
+    return unionRects([r, ...extra]) ?? r;
+  }
+
+  /** Wait (up to `timeoutMs`) until images, GIFs and videos overlapping `r` have loaded. */
+  async whenMediaReady(board: Board, r: Rect, timeoutMs = 5000) {
+    this.sync(board);
+    const pending: Promise<void>[] = [];
+    for (const v of this.views.values()) {
+      const b = aabb(v.item);
+      if (b.x > r.x + r.w || b.y > r.y + r.h || b.x + b.w < r.x || b.y + b.h < r.y) continue;
+      pending.push(v.ready);
+    }
+    if (!pending.length) return;
+    await Promise.race([Promise.all(pending), new Promise((res) => setTimeout(res, timeoutMs))]);
+  }
+
   snapshot(r: Rect, maxSide: number, showAreas: boolean) {
+    if (showAreas) r = this.withAreaLabels(r);
     const pad = Math.max(24, Math.max(r.w, r.h) * 0.04);
     const frame = new Rectangle(r.x - pad, r.y - pad, r.w + pad * 2, r.h + pad * 2);
     const scale = Math.min(4, maxSide / Math.max(frame.width, frame.height));
@@ -252,6 +286,23 @@ export class Renderer {
       v.g.visible = v.label.visible = showAreas;
       v.label.scale.set(1 / scale);
     }
+    // Draw for the picture's scale, not the app's current zoom: area edges and labels keep
+    // their on-screen size, and the map-mode fade of items doesn't leak into the picture.
+    const board = this.lastBoard;
+    if (showAreas && board) {
+      const { gap } = groupingOf(board);
+      for (const [id, v] of this.regionViews) {
+        const t = board.territories[id];
+        const shape = t && territoryShape(t, board.items, gap);
+        if (!shape) continue;
+        drawRegion(v.g, shape.loops, t.color, scale);
+        v.key = '';
+      }
+    }
+    const itemsAlpha = this.items.alpha;
+    const routesVisible = this.routes.visible;
+    this.items.alpha = 1;
+    this.routes.visible = false;
     const ws = this.world.scale.x;
     const wp = { x: this.world.position.x, y: this.world.position.y };
     this.world.scale.set(1);
@@ -274,10 +325,13 @@ export class Renderer {
     } finally {
       this.world.scale.set(ws);
       this.world.position.set(wp.x, wp.y);
+      this.items.alpha = itemsAlpha;
+      this.routes.visible = routesVisible;
       for (const [v, a, vis] of saved) {
         v.g.alpha = v.label.alpha = a;
         v.g.visible = v.label.visible = vis;
       }
+      if (board) this.syncTerritories(board);
       this.updateTerritoryFade();
     }
   }
@@ -336,9 +390,10 @@ export class Renderer {
     const outline = (it: Item, width: number, alpha: number) => {
       if (it.type === 'arrow') {
         const { a, b } = arrowEnds(it);
-        const sa = toS(a);
-        const sb = toS(b);
-        g.moveTo(sa.x, sa.y).lineTo(sb.x, sb.y).stroke({ width: width + 2, color: canvasTheme.selection, alpha: alpha * 0.5 });
+        const pts = arrowPoints(it, a, b).map(toS);
+        g.moveTo(pts[0].x, pts[0].y);
+        for (const q of pts.slice(1)) g.lineTo(q.x, q.y);
+        g.stroke({ width: width + 2, color: canvasTheme.selection, alpha: alpha * 0.5 });
         return;
       }
       const c = corners(it).map(toS);
@@ -367,9 +422,35 @@ export class Renderer {
       if (it.type === 'arrow') {
         if (s.showHandles && !it.locked) {
           const { a, b } = arrowEnds(it);
+          const via = arrowViaWorld(it).map(toS);
+          const le = lineEdit.getState();
+          const editingPoints = le.id === it.id;
+          if (editingPoints && via.length) {
+            // Thin guide through the control points, like a pen path's handles.
+            const ctrl = [toS(a), ...via, toS(b)];
+            g.moveTo(ctrl[0].x, ctrl[0].y);
+            for (const q of ctrl.slice(1)) g.lineTo(q.x, q.y);
+            g.stroke({ width: 1, color: canvasTheme.selection, alpha: 0.35 });
+          }
           for (const p of [toS(a), toS(b)]) g.circle(p.x, p.y, HANDLE / 2 + 1).fill(0xffffff).stroke({ width: 1.5, color: canvasTheme.selection });
-          const m = toS(arrowMidHandle(it));
-          g.circle(m.x, m.y, HANDLE / 2 - 0.5).fill(canvasTheme.selection).stroke({ width: 1.5, color: 0xffffff });
+          via.forEach((q, i) => {
+            const on = editingPoints && le.index === i;
+            g.rect(q.x - HANDLE / 2, q.y - HANDLE / 2, HANDLE, HANDLE)
+              .fill(on ? canvasTheme.selection : 0xffffff)
+              .stroke({ width: 1.5, color: on ? 0xffffff : canvasTheme.selection });
+          });
+          if (editingPoints) {
+            // "+" handles: drag one out to add a point there.
+            for (const h of arrowInsertHandles(it).map(toS)) {
+              const r = HANDLE / 2;
+              g.circle(h.x, h.y, r).fill({ color: 0xffffff, alpha: 0.9 }).stroke({ width: 1, color: canvasTheme.selection, alpha: 0.8 });
+              g.moveTo(h.x - r * 0.55, h.y).lineTo(h.x + r * 0.55, h.y).moveTo(h.x, h.y - r * 0.55).lineTo(h.x, h.y + r * 0.55);
+              g.stroke({ width: 1.25, color: canvasTheme.selection });
+            }
+          } else if (!via.length) {
+            const m = toS(arrowMidHandle(it));
+            g.circle(m.x, m.y, HANDLE / 2 - 0.5).fill(canvasTheme.selection).stroke({ width: 1.5, color: 0xffffff });
+          }
         }
       } else if (s.showHandles && !it.locked && s.editingId !== it.id) {
         for (const h of handlePositions(it)) {
