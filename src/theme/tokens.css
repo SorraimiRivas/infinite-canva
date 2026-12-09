@@ -1,0 +1,109 @@
+/* Infinite Canvas Story design tokens. Source of truth: the design system artifact (tokens.json). */
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --control-h: 28px;
+  --tool-h: 36px;
+  --panel-w: 256px;
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-full: 999px;
+  --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-map: "Spectral SC", "Spectral", Georgia, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-fast: 80ms;
+  --dur-pop: 120ms;
+  --dur-panel: 160ms;
+  --dur-map: 240ms;
+  /* Aliases kept for older rules */
+  --bg: var(--ground);
+  --panel: var(--surface);
+  --text: var(--ink);
+  --muted: var(--ink-muted);
+  --radius: var(--radius-sm);
+}
+
+:root,
+[data-theme='night'] {
+  color-scheme: dark;
+  --ground: #0E0F11;
+  --grid-dot: #2A2C31;
+  --surface: #141518;
+  --surface-raised: #1B1C20;
+  --surface-hover: #24262B;
+  --surface-sunken: #101114;
+  --line: #25272C;
+  --line-strong: #363940;
+  --ink: #ECEDEF;
+  --ink-muted: #9B9EA7;
+  --ink-faint: #6C7079;
+  --accent: #5561E6;
+  --on-accent: #FFFFFF;
+  --accent-soft: #5561E62E;
+  --selection: #7C88FF;
+  --shape-fill: #262B46;
+  --shape-stroke: #7C88FF;
+  --danger: #F2555A;
+  --success: #3FBF74;
+  --warning: #E8A93C;
+  --map-ground: #0D1317;
+  --map-contour: #1C262C;
+  --map-ink: #D9CFB6;
+  --map-gold: #D4AF5A;
+  --area-ochre: #D29A44;
+  --area-teal: #4FA39C;
+  --area-oxblood: #C9605A;
+  --area-moss: #8FAE55;
+  --area-slate: #6F93C6;
+  --area-plum: #A87AB0;
+  --area-rust: #D07A4A;
+  --area-sage: #9DB59E;
+  --focus-ring: var(--accent);
+  --shadow-float: 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px -8px rgba(0,0,0,0.5), 0 2px 6px -2px rgba(0,0,0,0.35);
+  --shadow-pop: 0 16px 40px -12px rgba(0,0,0,0.55), 0 4px 10px -4px rgba(0,0,0,0.35);
+}
+
+[data-theme='day'] {
+  color-scheme: light;
+  --ground: #F6F5F2;
+  --grid-dot: #D6D2CA;
+  --surface: #FFFFFF;
+  --surface-raised: #FFFFFF;
+  --surface-hover: #F1F0ED;
+  --surface-sunken: #F4F3F0;
+  --line: #E7E4DE;
+  --line-strong: #CFCBC2;
+  --ink: #1A1B1E;
+  --ink-muted: #5F626A;
+  --ink-faint: #8A8D95;
+  --accent: #4B57D9;
+  --on-accent: #FFFFFF;
+  --accent-soft: #4B57D91F;
+  --selection: #3D4BD6;
+  --shape-fill: #DBE6FF;
+  --shape-stroke: #3A6EE8;
+  --danger: #D12F36;
+  --success: #1E8A4C;
+  --warning: #A86A06;
+  --map-ground: #ECE3CE;
+  --map-contour: #D9CCB0;
+  --map-ink: #3B2F22;
+  --map-gold: #7A5C1C;
+  --area-ochre: #B87A22;
+  --area-teal: #2F7F78;
+  --area-oxblood: #9E3B35;
+  --area-moss: #5E7A2A;
+  --area-slate: #43679A;
+  --area-plum: #7B4E84;
+  --area-rust: #A5532A;
+  --area-sage: #5D7A60;
+  --focus-ring: var(--accent);
+  --shadow-float: 0 8px 24px -8px rgba(20, 18, 14, 0.16), 0 2px 6px -2px rgba(20, 18, 14, 0.08);
+  --shadow-pop: 0 16px 40px -12px rgba(20, 18, 14, 0.22), 0 4px 10px -4px rgba(20, 18, 14, 0.1);
+}

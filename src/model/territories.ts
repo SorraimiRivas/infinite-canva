@@ -21,18 +21,16 @@ export interface GroupingSettings {
 
 export const DEFAULT_GROUPING: GroupingSettings = { auto: true, gap: 160 };
 
-/** Muted map-like colors, picked in order for new territories. */
+/** Heraldic map hues (design system area palette), picked in order for new territories. */
 export const TERRITORY_COLORS = [
-  '#5b9bd5', // lake blue
-  '#e0a04f', // ochre
-  '#6fb07f', // meadow
-  '#d9776b', // terracotta
-  '#9a7fc4', // heather
-  '#4fb3b0', // teal
-  '#c9a24a', // wheat
-  '#d47fa6', // rose
-  '#7f9a4f', // olive
-  '#7d8fd9', // periwinkle
+  '#4fa39c', // teal
+  '#d29a44', // ochre
+  '#c9605a', // oxblood
+  '#8fae55', // moss
+  '#6f93c6', // slate
+  '#a87ab0', // plum
+  '#d07a4a', // rust
+  '#9db59e', // sage
 ];
 
 export const groupingOf = (b: Board): GroupingSettings => ({ ...DEFAULT_GROUPING, ...b.grouping });

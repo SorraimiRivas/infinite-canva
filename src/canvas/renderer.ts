@@ -1,7 +1,8 @@
 import { Application, Container, Graphics, Rectangle, Text } from 'pixi.js';
+import { canvasTheme } from '../theme/theme';
 import { groupingOf, territoryShape } from '../model/territories';
 import type { Board, Camera, Id, Item, PathItem, Vec2 } from '../model/types';
-import { add, pathNodesWorld, pathPolyline } from '../model/curves';
+import { add, arrowPolyline, pathNodesWorld, pathPolyline, resolveArrowEnds } from '../model/curves';
 import { arrowMidHandle } from './tools';
 import { aabb, corners, unionRects, type Rect } from '../model/geometry';
 import { createView, type ItemView } from './views';
@@ -9,7 +10,6 @@ import { arrowEnds } from '../model/factory';
 
 export const HANDLE = 8; // screen px
 export const ROTATE_OFFSET = 24; // screen px above the top edge
-const ACCENT = 0x3a6ee8;
 
 export interface OverlayState {
   selection: Item[];
@@ -39,6 +39,8 @@ export class Renderer {
   private hoverTerritoryId: Id | null = null;
   camera: Camera = { x: 0, y: 0, zoom: 1 };
   private lastBoard: Board | null = null;
+  /** Dotted map routes for arrows that run between areas; shown in map mode. */
+  private routes = new Graphics();
   private textResTimer: number | undefined;
   private editingId: Id | null = null;
 
@@ -52,7 +54,7 @@ export class Renderer {
       preference: 'webgl',
     });
     host.appendChild(this.app.canvas);
-    this.world.addChild(this.regions, this.items, this.labels);
+    this.world.addChild(this.regions, this.items, this.routes, this.labels);
     this.app.stage.addChild(this.world, this.overlay);
   }
 
@@ -65,6 +67,20 @@ export class Renderer {
     for (const v of this.views.values()) v.destroy();
     this.views.clear();
     this.app.destroy(true, { children: true });
+  }
+
+  /** Redraw every item after a theme change (default ink and canvas colours follow the theme). */
+  refreshTheme() {
+    for (const v of this.views.values()) v.destroy();
+    this.views.clear();
+    for (const v of this.regionViews.values()) {
+      v.g.destroy();
+      v.label.destroy();
+    }
+    this.regionViews.clear();
+    const board = this.lastBoard;
+    this.lastBoard = null;
+    if (board) this.sync(board);
   }
 
   sync(board: Board) {
@@ -131,7 +147,14 @@ export class Renderer {
           text: '',
           anchor: 0.5,
           resolution: this.app.renderer.resolution * 2,
-          style: { fontFamily: 'Inter, system-ui, sans-serif', fontSize: 15, fontWeight: '700', letterSpacing: 0.4, stroke: { color: 0xffffff, width: 4, join: 'round' } },
+          style: {
+            fontFamily: '"Spectral SC", Spectral, Georgia, serif',
+            fontSize: 17,
+            fontWeight: '500',
+            letterSpacing: 2,
+            fill: canvasTheme.mapInk,
+            stroke: { color: canvasTheme.mapGround, width: 5, join: 'round' },
+          },
         });
         v = { g: new Graphics(), label, key: '' };
         this.regions.addChild(v.g);
@@ -144,7 +167,10 @@ export class Renderer {
         drawRegion(v.g, shape.loops, t.color, z);
       }
       v.label.text = t.name || 'Untitled';
-      v.label.style.fill = shade(t.color, 0.45);
+      const big = shape.bounds.w * z > 420;
+      v.label.style.fontSize = big ? 24 : 17;
+      v.label.style.letterSpacing = big ? 3 : 2;
+      v.label.style.fill = canvasTheme.mapInk;
       v.label.position.set(shape.labelAt.x, shape.labelAt.y);
       v.label.scale.set(1 / z);
     }
@@ -154,14 +180,55 @@ export class Renderer {
       v.label.destroy();
       this.regionViews.delete(id);
     }
+    this.drawRoutes(board, z);
     this.updateTerritoryFade();
   }
 
-  /** Territories show when zoomed out and fade away as you zoom in. */
+  /** Arrows whose ends sit in two different areas read as dotted routes on the map. */
+  private drawRoutes(board: Board, z: number) {
+    const g = this.routes.clear();
+    const areaOf = new Map<Id, Id>();
+    for (const t of Object.values(board.territories)) for (const id of t.memberIds) areaOf.set(id, t.id);
+    const step = 9 / z;
+    const r = 2.2 / z;
+    for (const it of Object.values(board.items)) {
+      if (it.type !== 'arrow') continue;
+      const sa = it.start.itemId && areaOf.get(it.start.itemId);
+      const ea = it.end.itemId && areaOf.get(it.end.itemId);
+      if (!sa || !ea || sa === ea) continue;
+      const { a, b } = resolveArrowEnds(it, board.items);
+      const pts = arrowPolyline(a, b, it.bend);
+      let carry = 0;
+      for (let i = 0; i + 1 < pts.length; i++) {
+        const p = pts[i];
+        const q = pts[i + 1];
+        const len = Math.hypot(q.x - p.x, q.y - p.y);
+        let d = carry;
+        while (d <= len) {
+          const k = len ? d / len : 0;
+          g.circle(p.x + (q.x - p.x) * k, p.y + (q.y - p.y) * k, r);
+          d += step;
+        }
+        carry = d - len;
+      }
+    }
+    g.fill({ color: canvasTheme.mapGold, alpha: 0.95 });
+  }
+
+  /** Called with the map-mode amount (0 = board, 1 = chart) as zoom changes. */
+  onMapAmount: ((m: number) => void) | null = null;
+
+  /** Territories show when zoomed out and fade away as you zoom in. Below ~55% the board turns into a map. */
   private updateTerritoryFade() {
     const z = this.camera.zoom;
     const t = Math.min(1, Math.max(0, (1.1 - z) / (1.1 - 0.45)));
     const vis = t * t * (3 - 2 * t);
+    const mt = Math.min(1, Math.max(0, (0.65 - z) / (0.65 - 0.42)));
+    const m = mt * mt * (3 - 2 * mt);
+    this.items.alpha = 1 - 0.5 * m;
+    this.onMapAmount?.(m);
+    this.routes.alpha = m;
+    this.routes.visible = m > 0.01;
     for (const [id, v] of this.regionViews) {
       const a = id === this.hoverTerritoryId ? 1 : vis;
       v.g.alpha = a;
@@ -194,7 +261,7 @@ export class Renderer {
         target: this.world,
         frame,
         resolution: scale,
-        clearColor: '#f4f2ee',
+        clearColor: canvasTheme.ground,
       }) as HTMLCanvasElement;
       const url = canvas.toDataURL('image/jpeg', 0.85);
       return {
@@ -271,11 +338,11 @@ export class Renderer {
         const { a, b } = arrowEnds(it);
         const sa = toS(a);
         const sb = toS(b);
-        g.moveTo(sa.x, sa.y).lineTo(sb.x, sb.y).stroke({ width: width + 2, color: ACCENT, alpha: alpha * 0.5 });
+        g.moveTo(sa.x, sa.y).lineTo(sb.x, sb.y).stroke({ width: width + 2, color: canvasTheme.selection, alpha: alpha * 0.5 });
         return;
       }
       const c = corners(it).map(toS);
-      g.poly(c.flatMap((p) => [p.x, p.y]), true).stroke({ width, color: ACCENT, alpha });
+      g.poly(c.flatMap((p) => [p.x, p.y]), true).stroke({ width, color: canvasTheme.selection, alpha });
     };
 
     const selIds = new Set(s.selection.map((i) => i.id));
@@ -288,7 +355,7 @@ export class Renderer {
       const t = this.views.get(s.bindTargetId)?.item;
       if (t) {
         const c = corners(t).map(toS);
-        g.poly(c.flatMap((p) => [p.x, p.y]), true).stroke({ width: 3, color: ACCENT, alpha: 0.9 });
+        g.poly(c.flatMap((p) => [p.x, p.y]), true).stroke({ width: 3, color: canvasTheme.selection, alpha: 0.9 });
       }
     }
 
@@ -300,20 +367,20 @@ export class Renderer {
       if (it.type === 'arrow') {
         if (s.showHandles && !it.locked) {
           const { a, b } = arrowEnds(it);
-          for (const p of [toS(a), toS(b)]) g.circle(p.x, p.y, HANDLE / 2 + 1).fill(0xffffff).stroke({ width: 1.5, color: ACCENT });
+          for (const p of [toS(a), toS(b)]) g.circle(p.x, p.y, HANDLE / 2 + 1).fill(0xffffff).stroke({ width: 1.5, color: canvasTheme.selection });
           const m = toS(arrowMidHandle(it));
-          g.circle(m.x, m.y, HANDLE / 2 - 0.5).fill(ACCENT).stroke({ width: 1.5, color: 0xffffff });
+          g.circle(m.x, m.y, HANDLE / 2 - 0.5).fill(canvasTheme.selection).stroke({ width: 1.5, color: 0xffffff });
         }
       } else if (s.showHandles && !it.locked && s.editingId !== it.id) {
         for (const h of handlePositions(it)) {
           const p = toS(h.world);
-          g.rect(p.x - HANDLE / 2, p.y - HANDLE / 2, HANDLE, HANDLE).fill(0xffffff).stroke({ width: 1.5, color: ACCENT });
+          g.rect(p.x - HANDLE / 2, p.y - HANDLE / 2, HANDLE, HANDLE).fill(0xffffff).stroke({ width: 1.5, color: canvasTheme.selection });
         }
         const rp = rotateHandle(it, this.camera.zoom);
         const top = toS(handleWorld(it, 0, -1));
         const r = toS(rp);
-        g.moveTo(top.x, top.y).lineTo(r.x, r.y).stroke({ width: 1, color: ACCENT });
-        g.circle(r.x, r.y, HANDLE / 2 + 1).fill(0xffffff).stroke({ width: 1.5, color: ACCENT });
+        g.moveTo(top.x, top.y).lineTo(r.x, r.y).stroke({ width: 1, color: canvasTheme.selection });
+        g.circle(r.x, r.y, HANDLE / 2 + 1).fill(0xffffff).stroke({ width: 1.5, color: canvasTheme.selection });
       }
     } else if (s.selection.length > 1) {
       for (const it of s.selection) outline(it, 1, 0.7);
@@ -321,11 +388,11 @@ export class Renderer {
       if (b) {
         const a = toS(b);
         const z = this.camera.zoom;
-        g.rect(a.x, a.y, b.w * z, b.h * z).stroke({ width: 1.5, color: ACCENT });
+        g.rect(a.x, a.y, b.w * z, b.h * z).stroke({ width: 1.5, color: canvasTheme.selection });
         if (s.showHandles)
           for (const [sx, sy] of CORNERS) {
             const p = toS({ x: b.x + ((sx + 1) / 2) * b.w, y: b.y + ((sy + 1) / 2) * b.h });
-            g.rect(p.x - HANDLE / 2, p.y - HANDLE / 2, HANDLE, HANDLE).fill(0xffffff).stroke({ width: 1.5, color: ACCENT });
+            g.rect(p.x - HANDLE / 2, p.y - HANDLE / 2, HANDLE, HANDLE).fill(0xffffff).stroke({ width: 1.5, color: canvasTheme.selection });
           }
       }
     }
@@ -336,11 +403,11 @@ export class Renderer {
         const nodes = pathNodesWorld(path);
         const last = toS(nodes[nodes.length - 1].point);
         const cur = toS(s.pen.cursor);
-        g.moveTo(last.x, last.y).lineTo(cur.x, cur.y).stroke({ width: 1, color: ACCENT, alpha: 0.8 });
+        g.moveTo(last.x, last.y).lineTo(cur.x, cur.y).stroke({ width: 1, color: canvasTheme.selection, alpha: 0.8 });
         nodes.forEach((n, i) => {
           const q = toS(n.point);
-          if (i === 0 && nodes.length >= 2) g.circle(q.x, q.y, HANDLE / 2 + 2).stroke({ width: 1.5, color: ACCENT });
-          g.rect(q.x - 3, q.y - 3, 6, 6).fill(0xffffff).stroke({ width: 1.5, color: ACCENT });
+          if (i === 0 && nodes.length >= 2) g.circle(q.x, q.y, HANDLE / 2 + 2).stroke({ width: 1.5, color: canvasTheme.selection });
+          g.rect(q.x - 3, q.y - 3, 6, 6).fill(0xffffff).stroke({ width: 1.5, color: canvasTheme.selection });
         });
       }
     }
@@ -349,8 +416,8 @@ export class Renderer {
       const a = toS(s.marquee);
       const z = this.camera.zoom;
       g.rect(a.x, a.y, s.marquee.w * z, s.marquee.h * z)
-        .fill({ color: ACCENT, alpha: 0.08 })
-        .stroke({ width: 1, color: ACCENT });
+        .fill({ color: canvasTheme.selection, alpha: 0.08 })
+        .stroke({ width: 1, color: canvasTheme.selection });
     }
   }
   private drawPathEdit(path: PathItem, nodeId: Id | null) {
@@ -361,7 +428,7 @@ export class Renderer {
     if (line.length > 1) {
       g.moveTo(line[0].x, line[0].y);
       for (const q of line.slice(1)) g.lineTo(q.x, q.y);
-      g.stroke({ width: 1.5, color: ACCENT });
+      g.stroke({ width: 1.5, color: canvasTheme.selection });
     }
     const sel = nodes.findIndex((n) => n.id === nodeId);
     const showHandles = new Set<number>([sel, sel - 1, sel + 1].filter((i) => i >= 0 && i < nodes.length));
@@ -375,8 +442,8 @@ export class Renderer {
       for (const h of [n.handleIn, n.handleOut]) {
         if (Math.abs(h.x) < 1e-6 && Math.abs(h.y) < 1e-6) continue;
         const q = toS(add(n.point, h));
-        g.moveTo(p.x, p.y).lineTo(q.x, q.y).stroke({ width: 1, color: ACCENT, alpha: 0.8 });
-        g.circle(q.x, q.y, 4).fill(i === sel ? ACCENT : 0xffffff).stroke({ width: 1.5, color: ACCENT });
+        g.moveTo(p.x, p.y).lineTo(q.x, q.y).stroke({ width: 1, color: canvasTheme.selection, alpha: 0.8 });
+        g.circle(q.x, q.y, 4).fill(i === sel ? canvasTheme.selection : 0xffffff).stroke({ width: 1.5, color: canvasTheme.selection });
       }
     }
     nodes.forEach((n, i) => {
@@ -384,25 +451,42 @@ export class Renderer {
       const r = i === sel ? 5 : 4;
       if (n.kind === 'corner') g.rect(p.x - r, p.y - r, r * 2, r * 2);
       else g.circle(p.x, p.y, r);
-      g.fill(i === sel ? ACCENT : 0xffffff).stroke({ width: 1.5, color: ACCENT });
+      g.fill(i === sel ? canvasTheme.selection : 0xffffff).stroke({ width: 1.5, color: canvasTheme.selection });
     });
   }
 }
 
 function drawRegion(g: Graphics, loops: Vec2[][], color: string, zoom: number) {
   g.clear();
+  // Map-style territory: a light wash and a dashed inked edge of constant on-screen size.
+  for (const loop of loops) g.poly(loop.flatMap((p) => [p.x, p.y]), true).fill({ color, alpha: 0.18 });
+  const dash = 7 / zoom;
+  const gap = 5 / zoom;
   for (const loop of loops) {
-    g.poly(loop.flatMap((p) => [p.x, p.y]), true).fill({ color, alpha: 0.2 });
-    g.stroke({ width: 2 / zoom, color, alpha: 0.85, join: 'round' });
+    let on = true;
+    let left = dash;
+    for (let i = 0; i < loop.length; i++) {
+      let a = loop[i];
+      const b = loop[(i + 1) % loop.length];
+      let len = Math.hypot(b.x - a.x, b.y - a.y);
+      while (len > 0) {
+        const step = Math.min(left, len);
+        const k = step / len;
+        const c = { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k };
+        if (on) g.moveTo(a.x, a.y).lineTo(c.x, c.y);
+        a = c;
+        len -= step;
+        left -= step;
+        if (left <= 1e-9) {
+          on = !on;
+          left = on ? dash : gap;
+        }
+      }
+    }
   }
+  g.stroke({ width: 1.5 / zoom, color, alpha: 0.95, cap: 'round' });
 }
 
-/** Mix a hex color toward black by `amount`. */
-function shade(hex: string, amount: number) {
-  const n = parseInt(hex.slice(1), 16);
-  const f = (c: number) => Math.round(c * (1 - amount));
-  return (f((n >> 16) & 255) << 16) | (f((n >> 8) & 255) << 8) | f(n & 255);
-}
 
 export const CORNERS: [number, number][] = [
   [-1, -1],

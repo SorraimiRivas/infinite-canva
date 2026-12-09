@@ -8,9 +8,11 @@ import { mapState, useMapState } from '../store/mapState';
 import { viewportSize } from '../canvas/insert';
 import { canvasApi } from '../canvas/CanvasView';
 import { isMobile } from '../store/uiState';
+import { Toggle } from './fields';
+import { onThemeChange } from '../theme/theme';
 
-const MAP_W = 240;
-const MAP_H = 150;
+const MAP_W = 222;
+const MAP_H = 138;
 
 /** World rect the minimap shows: all content plus the current view. */
 function mapWorld(board: Board, cam: Camera): Rect {
@@ -30,16 +32,16 @@ function fit(world: Rect) {
 /** Bottom-right map: minimap of the whole board and a legend of its territories. */
 export function MapPanel() {
   // Phones start with the map folded so the canvas stays clear.
-  const [open, setOpen] = useState(() => !isMobile());
+  const [open, setOpen] = useState(() => !isMobile() && window.innerWidth > 1180);
   const territories = useEditor((s) => s.board.territories);
   const list = useMemo(() => Object.values(territories).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })), [territories]);
   return (
     <div className={`map-panel ${open ? 'open' : ''}`}>
       <button type="button" className="map-head" onClick={() => setOpen(!open)} title={open ? 'Hide map' : 'Show map'}>
-        <MapTrifold size={16} weight="duotone" />
-        <span>Map</span>
-        <span className="muted small">{list.length ? `${list.length} area${list.length === 1 ? '' : 's'}` : ''}</span>
-        {open ? <CaretDown size={12} /> : <CaretUp size={12} />}
+        <MapTrifold size={16} weight="duotone" aria-label="Map" />
+        <span className="map-label">Map</span>
+        <span className="muted small map-count">{list.length ? `${list.length} area${list.length === 1 ? '' : 's'}` : ''}</span>
+        <span className="map-caret">{open ? <CaretDown size={12} /> : <CaretUp size={12} />}</span>
       </button>
       {open && (
         <>
@@ -84,25 +86,31 @@ function Minimap() {
           loop.forEach((p, i) => (i ? ctx.lineTo(X(p.x), Y(p.y)) : ctx.moveTo(X(p.x), Y(p.y))));
           ctx.closePath();
         }
-        ctx.globalAlpha = t.id === hoverId ? 0.6 : 0.35;
+        ctx.globalAlpha = t.id === hoverId ? 0.5 : 0.28;
         ctx.fillStyle = t.color;
         ctx.fill();
         ctx.globalAlpha = 1;
         ctx.strokeStyle = t.color;
-        ctx.lineWidth = t.id === hoverId ? 2 : 1;
+        ctx.lineWidth = t.id === hoverId ? 1.5 : 1;
+        ctx.setLineDash([3, 2.5]);
         ctx.stroke();
+        ctx.setLineDash([]);
       }
-      ctx.fillStyle = 'rgba(40, 40, 46, 0.55)';
+      const css = getComputedStyle(document.documentElement);
+      const token = (n: string) => css.getPropertyValue(`--${n}`).trim();
+      ctx.globalAlpha = 0.45;
+      ctx.fillStyle = token('map-ink');
       for (const id of board.order) {
         const it = board.items[id];
         if (!it || it.type === 'arrow') continue;
         const r = aabb(it);
         ctx.fillRect(X(r.x), Y(r.y), Math.max(1.5, r.w * f.s), Math.max(1.5, r.h * f.s));
       }
+      ctx.globalAlpha = 1;
       const vp = viewportSize();
-      ctx.strokeStyle = '#3a6ee8';
+      ctx.strokeStyle = token('map-gold');
       ctx.lineWidth = 1.5;
-      ctx.fillStyle = 'rgba(58, 110, 232, 0.08)';
+      ctx.fillStyle = 'rgba(212, 175, 90, 0.08)';
       const vx = X(camera.x);
       const vy = Y(camera.y);
       const vw = (vp.w / camera.zoom) * f.s;
@@ -117,8 +125,10 @@ function Minimap() {
     const unsub = editor.subscribe((s, p) => {
       if (s.board !== p.board || s.camera !== p.camera) request();
     });
+    const unsubTheme = onThemeChange(request);
     return () => {
       unsub();
+      unsubTheme();
       cancelAnimationFrame(raf);
     };
   }, [hover]);
@@ -236,15 +246,16 @@ function GroupingControls() {
   useEffect(() => setGap(grouping.gap), [grouping.gap]);
   return (
     <div className="grouping">
-      <label className="small">
-        <input type="checkbox" checked={grouping.auto} onChange={(e) => actions.setGrouping({ auto: e.target.checked })} />
-        Auto-group nearby items
-      </label>
+      <div className="small switch-row">
+        <span>Auto-group nearby items</span>
+        <Toggle label="Auto-group nearby items" value={grouping.auto} onChange={(v) => actions.setGrouping({ auto: v })} />
+      </div>
       {grouping.auto && (
         <label className="small grouping-gap" title="How close items must be to share an area">
           Reach
           <input
             type="range"
+            style={{ '--fill': `${((gap - 40) / 560) * 100}%` } as React.CSSProperties}
             min={40}
             max={600}
             step={20}

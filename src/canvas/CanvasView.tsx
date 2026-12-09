@@ -1,3 +1,4 @@
+import { onThemeChange } from '../theme/theme';
 import { useEffect, useRef } from 'react';
 import { editor, type EditorState } from '../store/store';
 import { Renderer } from './renderer';
@@ -42,6 +43,9 @@ export function CanvasView() {
         renderer.destroy();
         return;
       }
+      // Map mode: the stage crossfades to a chart ground as you zoom out (see .canvas-host::before).
+      const stage = host.parentElement;
+      renderer.onMapAmount = (m) => stage?.style.setProperty('--map-t', m.toFixed(3));
       interaction = new Interaction(renderer);
       canvasApi.interaction = interaction;
       canvasApi.renderer = renderer;
@@ -57,9 +61,14 @@ export function CanvasView() {
       apply(editor.getState());
       const unsubEditor = editor.subscribe(apply);
       const unsubMap = mapState.subscribe((m) => renderer.setHoverTerritory(m.hoverTerritoryId));
+      const unsubTheme = onThemeChange(() => {
+        renderer.refreshTheme();
+        interaction?.requestOverlay();
+      });
       unsub = () => {
         unsubEditor();
         unsubMap();
+        unsubTheme();
       };
     });
 

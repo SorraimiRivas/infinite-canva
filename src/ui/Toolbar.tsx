@@ -211,7 +211,17 @@ function ToolGroup({
   wide?: boolean;
 }) {
   return (
-    <div className="tool-group">
+    <div
+      className={`tool-group ${open ? 'open' : ''}`}
+      onClickCapture={(e) => {
+        // Figma-style: clicking the tool that is already active opens its options.
+        const t = (e.target as HTMLElement).closest('.tool');
+        if (t?.classList.contains('on') && !open) {
+          e.stopPropagation();
+          onCaret();
+        }
+      }}
+    >
       {children}
       <button type="button" className={`caret ${open ? 'open' : ''}`} aria-label="Options" title="Options" onClick={onCaret}>
         <CaretUp size={9} weight="bold" />
@@ -221,7 +231,7 @@ function ToolGroup({
   );
 }
 
-function MenuItem({
+export function MenuItem({
   icon,
   label,
   hint,

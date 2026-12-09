@@ -1,3 +1,4 @@
+import { canvasInk, canvasShapeFill, canvasShapeStroke } from '../theme/theme';
 import { Container, Graphics, Sprite, Text, Texture, VideoSource } from 'pixi.js';
 import { GifSprite } from 'pixi.js/gif';
 import type {
@@ -207,13 +208,17 @@ export class VideoView extends MediaView<VideoItem> {
   }
 }
 
+function themedText(item: TextItem): TextItem {
+  return item.fill === 'transparent' ? { ...item, color: canvasInk(item.color) } : item;
+}
+
 export class TextView extends ItemView<TextItem> {
   private bg = new VGraphics();
   private text: Text;
 
   constructor(item: TextItem) {
     super(item);
-    this.text = new Text({ text: item.text, style: textStyleFor(item), resolution: 2 });
+    this.text = new Text({ text: item.text, style: textStyleFor(themedText(item)), resolution: 2 });
     this.root.addChild(this.bg, this.text);
     this.update(item);
   }
@@ -229,7 +234,7 @@ export class TextView extends ItemView<TextItem> {
       prev.w !== item.w ||
       prev.padding !== item.padding
     ) {
-      this.text.style = textStyleFor(item);
+      this.text.style = textStyleFor(themedText(item));
     }
     this.text.text = item.text || '';
     const inner = item.w - item.padding * 2;
@@ -321,7 +326,7 @@ export class StrokeView extends ItemView<StrokeItem> {
     if (!item.points.length) return;
     if (item.points.length === 1) {
       const [x, y] = item.points[0];
-      this.g.circle(x, y, item.strokeWidth / 2).fill(item.color);
+      this.g.circle(x, y, item.strokeWidth / 2).fill(canvasInk(item.color));
       return;
     }
     const poly = strokeOutline(item);
@@ -337,7 +342,7 @@ export class StrokeView extends ItemView<StrokeItem> {
       const m = lerp(p, P(i + 1), 0.5);
       g.quadraticCurveTo(p.x, p.y, m.x, m.y);
     }
-    g.closePath().fill(item.color);
+    g.closePath().fill(canvasInk(item.color));
   }
 }
 
@@ -388,11 +393,11 @@ export class PathView extends ItemView<PathItem> {
   draw(item: PathItem) {
     const g = this.g.clear();
     if (!tracePath(g, item)) {
-      if (item.nodes[0]) g.circle(item.nodes[0].point.x, item.nodes[0].point.y, Math.max(2, item.strokeWidth)).fill(item.color);
+      if (item.nodes[0]) g.circle(item.nodes[0].point.x, item.nodes[0].point.y, Math.max(2, item.strokeWidth)).fill(canvasInk(item.color));
       return;
     }
     if (item.closed && item.fill !== 'transparent') g.fill(item.fill);
-    if (item.strokeWidth > 0) g.stroke({ width: item.strokeWidth, color: item.color, cap: 'round', join: 'round' });
+    if (item.strokeWidth > 0) g.stroke({ width: item.strokeWidth, color: canvasInk(item.color), cap: 'round', join: 'round' });
   }
 }
 
@@ -431,7 +436,7 @@ export class ArrowView extends ItemView<ArrowItem> {
     line[line.length - 1] = trim(pts[pts.length - 1], tB, item.endHead);
     const g = this.g.clear();
     strokeDashed(g, line, item.dash, w);
-    g.stroke({ width: w, color: item.color, cap: 'round', join: 'round' });
+    g.stroke({ width: w, color: canvasInk(item.color), cap: 'round', join: 'round' });
     const drawHead = (p: Vec2, t: Vec2, kind: ArrowItem['endHead']) => {
       if (kind === 'arrow') {
         const ang = Math.atan2(t.y, t.x);
@@ -442,8 +447,8 @@ export class ArrowView extends ItemView<ArrowItem> {
           p.y - head * Math.sin(ang - 0.42),
           p.x - head * Math.cos(ang + 0.42),
           p.y - head * Math.sin(ang + 0.42),
-        ]).fill(item.color);
-      } else if (kind === 'dot') g.circle(p.x, p.y, w * 1.6 + 2).fill(item.color);
+        ]).fill(canvasInk(item.color));
+      } else if (kind === 'dot') g.circle(p.x, p.y, w * 1.6 + 2).fill(canvasInk(item.color));
     };
     drawHead(pts[pts.length - 1], tB, item.endHead);
     drawHead(pts[0], tA, item.startHead);
@@ -513,9 +518,9 @@ export class ShapeView extends ItemView<ShapeItem> {
     const g = this.g.clear();
     if (item.shape === 'ellipse') g.ellipse(w / 2, h / 2, w / 2, h / 2);
     else g.roundRect(0, 0, w, h, Math.min(item.radius, w / 2, h / 2));
-    if (item.fill !== 'transparent') g.fill(item.fill);
+    if (item.fill !== 'transparent') g.fill(canvasShapeFill(item.fill));
     if (item.strokeWidth > 0 && item.stroke !== 'transparent')
-      g.stroke({ width: item.strokeWidth, color: item.stroke, alignment: 0.5 });
+      g.stroke({ width: item.strokeWidth, color: canvasShapeStroke(item.stroke), alignment: 0.5 });
   }
 }
 
