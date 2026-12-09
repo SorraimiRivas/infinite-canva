@@ -25,6 +25,8 @@ import { FONT_FAMILY, linkMetaStyle, linkTitleStyle, textStyleFor } from './text
 export abstract class ItemView<T extends Item = Item> {
   readonly root = new Container();
   protected destroyed = false;
+  /** Settles once the item's media (if any) has loaded or failed, so pictures of the board are complete. */
+  ready: Promise<void> = Promise.resolve();
 
   constructor(public item: T) {
     this.root.label = item.id;
@@ -91,7 +93,7 @@ abstract class MediaView<T extends ImageItem | GifItem | VideoItem> extends Item
     this.root.addChild(this.placeholder);
     this.applyFrame();
     this.draw(item);
-    void this.load();
+    this.ready = this.load().catch(() => {});
   }
 
   protected abstract createDisplay(): Promise<Sprite | null>;

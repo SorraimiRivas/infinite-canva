@@ -103,7 +103,12 @@ class LiveBridge {
       log(`board app connected: "${msg.boardName}"`);
       return;
     }
-    if (ws !== this.app || (msg.type !== 'result' && msg.type !== 'error')) return;
+    if (ws !== this.app) return;
+    if (msg.type === 'board') {
+      this.board = { id: msg.boardId, name: msg.boardName };
+      return;
+    }
+    if (msg.type !== 'result' && msg.type !== 'error') return;
     const p = this.pending.get(msg.id);
     if (!p) return;
     this.pending.delete(msg.id);
@@ -583,3 +588,9 @@ server.registerTool(
 bridge.start();
 await server.connect(new StdioServerTransport());
 log(`ready${file ? `; file mode fallback: ${file.describe()}` : ''}`);
+
+// When the agent goes away (closes our stdin), exit so the bridge port is free
+// for the next session instead of being held by an orphaned server.
+const shutdown = () => process.exit(0);
+process.stdin.on('end', shutdown);
+process.stdin.on('close', shutdown);

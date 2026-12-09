@@ -242,7 +242,41 @@ export class Renderer {
    * Render a world rect to a JPEG for agents. Areas are drawn fully when
    * `showAreas`, whatever the current zoom.
    */
+  /** Grow `r` so area names on the border of areas inside it are in the picture too. */
+  private withAreaLabels(r: Rect): Rect {
+    const board = this.lastBoard;
+    if (!board) return r;
+    const { gap } = groupingOf(board);
+    const extra: Rect[] = [];
+    for (const t of Object.values(board.territories)) {
+      const inside = t.memberIds.some((id) => {
+        const it = board.items[id];
+        if (!it) return false;
+        const b = aabb(it);
+        return b.x < r.x + r.w && r.x < b.x + b.w && b.y < r.y + r.h && r.y < b.y + b.h;
+      });
+      const shape = inside ? territoryShape(t, board.items, gap) : null;
+      // Room for the label straddling the top edge (its size in world units depends on the final scale; 60 covers it).
+      if (shape) extra.push({ x: shape.labelAt.x - 10, y: shape.labelAt.y - 60, w: 20, h: 60 });
+    }
+    return unionRects([r, ...extra]) ?? r;
+  }
+
+  /** Wait (up to `timeoutMs`) until images, GIFs and videos overlapping `r` have loaded. */
+  async whenMediaReady(board: Board, r: Rect, timeoutMs = 5000) {
+    this.sync(board);
+    const pending: Promise<void>[] = [];
+    for (const v of this.views.values()) {
+      const b = aabb(v.item);
+      if (b.x > r.x + r.w || b.y > r.y + r.h || b.x + b.w < r.x || b.y + b.h < r.y) continue;
+      pending.push(v.ready);
+    }
+    if (!pending.length) return;
+    await Promise.race([Promise.all(pending), new Promise((res) => setTimeout(res, timeoutMs))]);
+  }
+
   snapshot(r: Rect, maxSide: number, showAreas: boolean) {
+    if (showAreas) r = this.withAreaLabels(r);
     const pad = Math.max(24, Math.max(r.w, r.h) * 0.04);
     const frame = new Rectangle(r.x - pad, r.y - pad, r.w + pad * 2, r.h + pad * 2);
     const scale = Math.min(4, maxSide / Math.max(frame.width, frame.height));
@@ -252,6 +286,23 @@ export class Renderer {
       v.g.visible = v.label.visible = showAreas;
       v.label.scale.set(1 / scale);
     }
+    // Draw for the picture's scale, not the app's current zoom: area edges and labels keep
+    // their on-screen size, and the map-mode fade of items doesn't leak into the picture.
+    const board = this.lastBoard;
+    if (showAreas && board) {
+      const { gap } = groupingOf(board);
+      for (const [id, v] of this.regionViews) {
+        const t = board.territories[id];
+        const shape = t && territoryShape(t, board.items, gap);
+        if (!shape) continue;
+        drawRegion(v.g, shape.loops, t.color, scale);
+        v.key = '';
+      }
+    }
+    const itemsAlpha = this.items.alpha;
+    const routesVisible = this.routes.visible;
+    this.items.alpha = 1;
+    this.routes.visible = false;
     const ws = this.world.scale.x;
     const wp = { x: this.world.position.x, y: this.world.position.y };
     this.world.scale.set(1);
@@ -274,10 +325,13 @@ export class Renderer {
     } finally {
       this.world.scale.set(ws);
       this.world.position.set(wp.x, wp.y);
+      this.items.alpha = itemsAlpha;
+      this.routes.visible = routesVisible;
       for (const [v, a, vis] of saved) {
         v.g.alpha = v.label.alpha = a;
         v.g.visible = v.label.visible = vis;
       }
+      if (board) this.syncTerritories(board);
       this.updateTerritoryFade();
     }
   }

@@ -87,6 +87,19 @@ client setup, the tool list and file mode, and
 [skills/infinite-canvas-story/SKILL.md](skills/infinite-canvas-story/SKILL.md)
 for the Agent Skill.
 
+## Tests
+
+```sh
+npm test            # board operations + the MCP server and its bridge (a few seconds)
+npm run test:e2e    # the built app in Chromium with a real agent connection
+```
+
+The suite aims at what breaks for real users rather than at coverage: the
+agent bridge (handshake, origin check, disconnects, a second tab, a taken
+port), edits that must keep a board consistent and undoable, board files, and
+every bug found in a live check. The first e2e run needs
+`npx playwright install chromium`. Both run on every pull request.
+
 ## Roadmap
 
 1. Foundation canvas.
