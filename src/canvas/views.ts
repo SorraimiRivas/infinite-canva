@@ -18,7 +18,7 @@ import { domainOf, shapePolygon } from '../model/factory';
 import { VGraphics } from './vgraphics';
 import { arrowControl, arrowPoints, isZero, len, lerp, mul, pointAlong, quadAt, sub } from '../model/curves';
 import getStroke from 'perfect-freehand';
-import { gifSource, imageTexture, videoElement } from './media';
+import { gifSource, imageTiles, videoElement } from './media';
 import { FONT_FAMILY, linkMetaStyle, linkTitleStyle, textStyleFor } from './textStyle';
 
 /** One Pixi display object tree per board item. */
@@ -85,7 +85,7 @@ function roundedMask(g: Graphics, w: number, h: number, r: number) {
 /** Shared base for image / gif / video: placeholder, sprite, rounded mask. */
 abstract class MediaView<T extends ImageItem | GifItem | VideoItem> extends ItemView<T> {
   protected placeholder = new VGraphics();
-  protected display: Sprite | null = null;
+  protected display: Container | null = null;
   protected mask = new VGraphics();
 
   constructor(item: T) {
@@ -96,7 +96,7 @@ abstract class MediaView<T extends ImageItem | GifItem | VideoItem> extends Item
     this.ready = this.load().catch(() => {});
   }
 
-  protected abstract createDisplay(): Promise<Sprite | null>;
+  protected abstract createDisplay(): Promise<Container | null>;
 
   private async load() {
     const d = await this.createDisplay();
@@ -143,8 +143,17 @@ abstract class MediaView<T extends ImageItem | GifItem | VideoItem> extends Item
 
 export class ImageView extends MediaView<ImageItem> {
   protected async createDisplay() {
-    const tex = await imageTexture(this.item.assetId);
-    return tex ? new Sprite(tex) : null;
+    const img = await imageTiles(this.item.assetId);
+    if (!img) return null;
+    if (img.tiles.length === 1) return new Sprite(img.tiles[0].texture);
+    // Too large for one texture: lay the tiles out at their pixel positions.
+    const c = new Container();
+    for (const t of img.tiles) {
+      const s = new Sprite(t.texture);
+      s.position.set(t.x, t.y);
+      c.addChild(s);
+    }
+    return c;
   }
 }
 
@@ -204,7 +213,7 @@ export class VideoView extends MediaView<VideoItem> {
       this.video.removeAttribute('src');
       this.video.load();
     }
-    const tex = this.display?.texture;
+    const tex = (this.display as Sprite | null)?.texture;
     super.destroy();
     tex?.destroy(true);
   }

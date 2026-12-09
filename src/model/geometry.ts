@@ -77,8 +77,34 @@ export function rectFromPoints(a: Vec2, b: Vec2): Rect {
 }
 
 /** Fit (w, h) inside a max box, keeping aspect ratio. */
+/**
+ * Size for a picture dropped on the board. Ordinary pictures fit their longest
+ * side to `max`. Long, thin ones (a full-page screenshot, a panorama) fit their
+ * short side instead, so they are not shrunk to an unreadable sliver. Never
+ * larger than the picture's own pixels.
+ */
+export function placeSize(w: number, h: number, max: number): { w: number; h: number } {
+  if (!w || !h) return { w: max, h: max };
+  const long = Math.max(w, h);
+  const short = Math.min(w, h);
+  if (long / short <= 2) return fitSize(w, h, max);
+  const s = Math.min(1, max / short, (max * 16) / long);
+  return { w: Math.round(w * s), h: Math.round(h * s) };
+}
+
 export function fitSize(w: number, h: number, max: number): { w: number; h: number } {
   if (!w || !h) return { w: max, h: max };
   const s = Math.min(1, max / Math.max(w, h));
   return { w: Math.round(w * s), h: Math.round(h * s) };
+}
+
+/** Largest texture side we upload. Every GPU the app runs on takes this; bigger pictures are cut into tiles. */
+export const TILE = 4096;
+
+/** Where to cut a picture of this size so that no piece is larger than `tile` on a side. */
+export function tileRects(width: number, height: number, tile = TILE): { x: number; y: number; w: number; h: number }[] {
+  const out: { x: number; y: number; w: number; h: number }[] = [];
+  for (let y = 0; y < height; y += tile)
+    for (let x = 0; x < width; x += tile) out.push({ x, y, w: Math.min(tile, width - x), h: Math.min(tile, height - y) });
+  return out;
 }

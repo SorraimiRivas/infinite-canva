@@ -804,11 +804,13 @@ textarea {
 }
 .asset-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* minmax(0, …): a long file name must not stretch its column past the panel. */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 .asset {
   position: relative;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 4px;

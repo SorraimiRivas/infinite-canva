@@ -342,7 +342,27 @@ function LayoutSection({ item }: { item: Item }) {
           />
         )}
       </FieldGrid>
+      {(item.type === 'image' || item.type === 'gif' || item.type === 'video') && <ActualSizeButton item={item} />}
     </Section>
+  );
+}
+
+/** Sets a picture back to its own pixel size (1 pixel = 1 board unit), keeping its centre. */
+function ActualSizeButton({ item }: { item: Extract<Item, { assetId: string }> }) {
+  const meta = useEditor((s) => s.board.assets[item.assetId]);
+  if (!meta?.width || !meta.height) return null;
+  const { width: w, height: h } = meta;
+  const already = Math.abs(item.w - w) < 1 && Math.abs(item.h - h) < 1;
+  return (
+    <Button
+      block
+      disabled={already}
+      title="Show the picture at its own pixel size, the sharpest it can be at 100% zoom"
+      onClick={() => actions.updateItems([item.id], { x: item.x + (item.w - w) / 2, y: item.y + (item.h - h) / 2, w, h })}
+    >
+      <ArrowsOut size={14} />
+      Original size ({w} × {h})
+    </Button>
   );
 }
 

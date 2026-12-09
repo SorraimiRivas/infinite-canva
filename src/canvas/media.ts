@@ -1,9 +1,9 @@
 import { Texture } from 'pixi.js';
 import { GifSource } from 'pixi.js/gif';
 import { getAsset } from '../persist/db';
+import { TILE, tileRects } from '../model/geometry';
 
 /** Shared, lazily loaded image textures and GIF sources keyed by asset id. */
-const textures = new Map<string, Promise<Texture | null>>();
 const gifs = new Map<string, Promise<GifSource | null>>();
 const urls = new Map<string, Promise<string | null>>();
 
@@ -16,23 +16,45 @@ export function assetUrl(assetId: string): Promise<string | null> {
   return p;
 }
 
-export function imageTexture(assetId: string): Promise<Texture | null> {
-  let p = textures.get(assetId);
+
+export interface ImageTiles {
+  width: number;
+  height: number;
+  tiles: { x: number; y: number; texture: Texture }[];
+}
+
+const tiled = new Map<string, Promise<ImageTiles | null>>();
+
+/**
+ * A picture at its full resolution. One texture when it fits; otherwise tiles,
+ * because a GPU silently refuses or blurs a texture past its size limit, which
+ * is what made very tall screenshots unreadable when zoomed in.
+ */
+export function imageTiles(assetId: string): Promise<ImageTiles | null> {
+  let p = tiled.get(assetId);
   if (!p) {
     p = getAsset(assetId)
       .then(async (blob) => {
         if (!blob) return null;
         const bmp = await createImageBitmap(blob);
-        const tex = Texture.from(bmp);
-        tex.source.scaleMode = 'linear';
-        tex.source.autoGenerateMipmaps = true;
-        return tex;
+        const make = (source: ImageBitmap) => {
+          const tex = Texture.from(source);
+          tex.source.scaleMode = 'linear';
+          tex.source.autoGenerateMipmaps = true;
+          return tex;
+        };
+        const { width, height } = bmp;
+        if (width <= TILE && height <= TILE) return { width, height, tiles: [{ x: 0, y: 0, texture: make(bmp) }] };
+        const rects = tileRects(width, height);
+        const tiles = await Promise.all(rects.map(async (r) => ({ x: r.x, y: r.y, texture: make(await createImageBitmap(bmp, r.x, r.y, r.w, r.h)) })));
+        bmp.close();
+        return { width, height, tiles };
       })
       .catch((e) => {
         console.warn('image load failed', assetId, e);
         return null;
       });
-    textures.set(assetId, p);
+    tiled.set(assetId, p);
   }
   return p;
 }

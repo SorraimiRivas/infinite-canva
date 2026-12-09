@@ -1,7 +1,7 @@
 import type { Item, Vec2 } from '../model/types';
 import type { AssetMeta } from '../model/types';
 import { createGif, createImage, createLink, createText, createVideo, normalizeUrl } from '../model/factory';
-import { fitSize } from '../model/geometry';
+import { placeSize } from '../model/geometry';
 import { ingestFile } from '../persist/db';
 import { actions, editor } from '../store/store';
 import { LINK_CARD, measureTextHeight } from './textStyle';
@@ -50,7 +50,7 @@ function mediaMaxSide() {
 /** Place library assets on the canvas in a row centered on `at`. */
 export function placeAssets(metas: AssetMeta[], at: Vec2 = viewportCenter(), maxSide = mediaMaxSide()) {
   if (!metas.length) return;
-  const sizes = metas.map((m) => fitSize(m.width ?? 400, m.height ?? 300, maxSide));
+  const sizes = metas.map((m) => placeSize(m.width ?? 400, m.height ?? 300, maxSide));
   const total = sizes.reduce((s, z) => s + z.w, 0) + GAP * (sizes.length - 1);
   let x = at.x - total / 2;
   const items: Item[] = metas.map((m, i) => {
