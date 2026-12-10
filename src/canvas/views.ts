@@ -254,7 +254,9 @@ export class TextView extends ItemView<TextItem> {
   }
 
   setTextResolution(r: number) {
-    if (this.text.resolution !== r) this.text.resolution = r;
+    // A small note made while zoomed in needs many pixels per unit to stay sharp; a huge one made zoomed out needs few.
+    const fit = fitTextResolution(r, Math.max(this.item.w, this.item.h));
+    if (this.text.resolution !== fit) this.text.resolution = fit;
   }
 
   setEditing(editing: boolean) {
@@ -299,8 +301,8 @@ export class LinkView extends ItemView<LinkItem> {
   }
 
   setTextResolution(r: number) {
-    this.title.resolution = r;
-    this.meta.resolution = r;
+    this.title.resolution = Math.min(4, Math.max(1, r));
+    this.meta.resolution = Math.min(4, Math.max(1, r));
   }
 }
 
@@ -479,12 +481,17 @@ export class ArrowView extends ItemView<ArrowItem> {
     }
   }
   setTextResolution(r: number) {
-    this.label.resolution = r;
+    this.label.resolution = fitTextResolution(r, 240 * (this.item.scale ?? 1));
   }
   setEditing(editing: boolean) {
     this.label.visible = !editing && !!this.item.label;
     this.labelBg.visible = !editing;
   }
+}
+
+/** Text resolution capped so a text texture of this side (canvas units) stays within a sane pixel size. */
+function fitTextResolution(wanted: number, side: number): number {
+  return Math.max(0.25, Math.min(wanted, 4096 / Math.max(1, side)));
 }
 
 /** Polyline into `g` as solid, dashed or dotted (caller strokes). */
