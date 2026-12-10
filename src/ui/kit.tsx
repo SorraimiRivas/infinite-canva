@@ -614,7 +614,7 @@ export function BarGroup({
       {open &&
         (options === 'bar' ? (
           <div className="ui-options-bar" role="group" aria-label={label ?? 'Options'}>
-            {popover}
+            <div className="ui-options-row">{popover}</div>
           </div>
         ) : (
           <Popover wide={wide} align={align}>
@@ -676,22 +676,28 @@ export function Popover({
  * Closes a popover on a press outside `ref` or on Escape. Escape is swallowed
  * so it only closes the popover (the canvas keeps its tool and selection).
  */
+const dismissStack: object[] = [];
+
 export function useDismiss(ref: RefObject<HTMLElement | null>, open: boolean, onClose: () => void) {
   const close = useRef(onClose);
   close.current = onClose;
   useEffect(() => {
     if (!open) return;
+    // With one popover open inside another (a colour card in an options bar), Escape closes the newest only.
+    const me = {};
+    dismissStack.push(me);
     const onDown = (e: PointerEvent) => {
       if (!ref.current?.contains(e.target as Node)) close.current();
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
+      if (e.key !== 'Escape' || dismissStack[dismissStack.length - 1] !== me) return;
       e.stopImmediatePropagation();
       close.current();
     };
     window.addEventListener('pointerdown', onDown, true);
     window.addEventListener('keydown', onKey, true);
     return () => {
+      dismissStack.splice(dismissStack.indexOf(me), 1);
       window.removeEventListener('pointerdown', onDown, true);
       window.removeEventListener('keydown', onKey, true);
     };

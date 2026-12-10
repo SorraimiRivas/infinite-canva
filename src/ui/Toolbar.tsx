@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -36,7 +36,9 @@ import {
   TEXT_COLORS,
   TEXT_PRESETS,
   TEXT_SIZES,
+  rememberColor,
   setToolPrefs,
+  toolPrefs,
   useToolPrefs,
   type MediaSizeId,
   type TextPresetId,
@@ -52,8 +54,10 @@ import {
   BarSeparator,
   Button,
   ColorChip,
+  ColorField,
   DashMark,
   MenuItem,
+  MenuLabel,
   MenuNote,
   MenuSeparator,
   MenuTips,
@@ -241,12 +245,50 @@ function Help({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/** One colour setting: a chip showing the current colour, with its swatches in a small card. */
+/** One colour setting: a chip showing the current colour; its card has recent colours, the defaults and a picker. */
 function ColorPick({ label, colors, value, onPick, ring }: { label: string; colors: readonly string[]; value: string; onPick: (c: string) => void; ring?: boolean }) {
   return (
-    <BarPop label={label} popover={(close) => <Swatches label={label} colors={colors} value={value} onPick={(c) => (onPick(c), close())} />}>
+    <BarPop label={label} popover={(close) => <ColorCard label={label} colors={colors} value={value} onPick={onPick} close={close} />}>
       <ColorChip color={value} ring={ring} />
     </BarPop>
+  );
+}
+
+function ColorCard({ label, colors, value, onPick, close }: { label: string; colors: readonly string[]; value: string; onPick: (c: string) => void; close: () => void }) {
+  // What was recent when the card opened: the row does not reshuffle while you are choosing.
+  const [recent] = useState(() => toolPrefs.getState().recentColors);
+  // A colour mixed in the picker counts as used once the card closes, not at every step of the drag.
+  const mixed = useRef<string | null>(null);
+  useEffect(
+    () => () => {
+      if (mixed.current) rememberColor(mixed.current);
+    },
+    [],
+  );
+  const pick = (c: string) => {
+    mixed.current = null;
+    rememberColor(c);
+    onPick(c);
+    close();
+  };
+  return (
+    <>
+      {recent.length > 0 && (
+        <>
+          <MenuLabel>Recent</MenuLabel>
+          <Swatches label={`Recent ${label.toLowerCase()}`} colors={recent} value={value} onPick={pick} />
+          <MenuLabel>Default</MenuLabel>
+        </>
+      )}
+      <Swatches label={label} colors={colors} value={value} onPick={pick} />
+      <ColorField
+        value={value}
+        onChange={(c) => {
+          mixed.current = c;
+          onPick(c);
+        }}
+      />
+    </>
   );
 }
 

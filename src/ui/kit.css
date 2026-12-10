@@ -886,9 +886,6 @@ a.ui-icon-button {
   bottom: calc(100% + 8px);
   left: 50%;
   z-index: 5;
-  display: flex;
-  align-items: center;
-  gap: 6px;
   box-sizing: border-box;
   width: max-content;
   min-height: var(--tool-h);
@@ -901,6 +898,15 @@ a.ui-icon-button {
   white-space: nowrap;
   transform: translateX(-50%);
   animation: ui-pop-in var(--dur-pop) var(--ease-out);
+}
+/* Always one row. Where it is wider than the screen it scrolls sideways (see the touch rules). */
+.ui-options-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ui-options-row > * {
+  flex: none;
 }
 .ui-options-bar .ui-segmented {
   flex: none;
@@ -937,9 +943,16 @@ a.ui-icon-button {
   display: inline-flex;
 }
 .ui-bar-pop .ui-popover {
+  gap: 8px;
   min-width: 0;
   padding: 10px;
   white-space: normal;
+}
+.ui-bar-pop .ui-popover .ui-menu-label {
+  padding: 0;
+}
+.ui-bar-pop .ui-popover .ui-color {
+  width: 100%;
 }
 .ui-bar-pop .ui-popover.wide {
   min-width: 260px;
@@ -1223,21 +1236,32 @@ a.ui-icon-button {
   .ui-bar-caret {
     display: none;
   }
-  /* On touch screens the options wrap inside the screen width, and their small cards centre on the options bar. */
-  .ui-options-bar {
-    flex-wrap: wrap;
-    justify-content: center;
-    max-width: calc(100vw - 16px);
-    row-gap: 8px;
-    padding: 8px;
-    white-space: normal;
+  .ui-swatches {
+    gap: 8px;
   }
-  .ui-options-bar .ui-bar-sep {
+  .ui-popover .ui-swatch-button {
+    width: 28px;
+    height: 28px;
+  }
+}
+
+/* ───────── Options bar on touch or narrow screens ───────── */
+@media (pointer: coarse), (max-width: 760px) {
+  /* The options stay on one row and scroll sideways inside the screen width. Their small
+     cards centre on the options bar, which is not the scroller, so they are not clipped. */
+  .ui-options-bar {
+    max-width: calc(100vw - 16px);
+  }
+  .ui-options-row {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .ui-options-row::-webkit-scrollbar {
     display: none;
   }
-  .ui-options-bar form {
-    flex-wrap: wrap;
-    justify-content: center;
+  .ui-options-bar .ui-input {
+    width: 130px;
   }
   .ui-bar-pop {
     position: static;
@@ -1248,12 +1272,5 @@ a.ui-icon-button {
   .ui-bar-pop .ui-swatches {
     flex-wrap: wrap;
     justify-content: center;
-  }
-  .ui-swatches {
-    gap: 8px;
-  }
-  .ui-popover .ui-swatch-button {
-    width: 28px;
-    height: 28px;
   }
 }

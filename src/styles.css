@@ -45,7 +45,8 @@ body,
 #root {
   margin: 0;
   height: 100%;
-  overflow: hidden;
+  /* clip, not hidden: a hidden box can still be scrolled by focus or scroll-into-view, which would slide the whole app sideways. */
+  overflow: clip;
   background: var(--ground);
 }
 button,
@@ -96,7 +97,7 @@ textarea::placeholder {
   position: relative;
   flex: 1;
   min-width: 0;
-  overflow: hidden;
+  overflow: clip;
 }
 
 /* ───────── Top bar ───────── */
