@@ -30,7 +30,7 @@ import {
   sub,
 } from '../model/curves';
 import { actions, checkpoint, editor } from '../store/store';
-import { toolPrefs } from '../store/toolPrefs';
+import { CLICK_SHAPE_SIDE, toolPrefs } from '../store/toolPrefs';
 import { createStore, useStore } from 'zustand';
 
 export interface ToolGesture {
@@ -248,7 +248,7 @@ export function startShape(p: Vec2): ToolGesture {
     up(q, e) {
       if (shape) return finish(shape.id);
       // A click without a drag: a default-size shape centred on the click.
-      const side = 120 / zoom();
+      const side = CLICK_SHAPE_SIDE;
       const made = createShape({ x: q.x - side / 2, y: q.y - side / 2, w: side, h: side }, prefs.shapeKind, style);
       actions.addItems([made], { select: false });
       void e;

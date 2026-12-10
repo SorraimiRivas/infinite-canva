@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import { editor, type EditorState } from '../store/store';
 import { Renderer } from './renderer';
 import { Interaction } from './interaction';
-import { setViewportSize } from './insert';
+import { setRevealHandler, setViewportSize } from './insert';
 import { mapState } from '../store/mapState';
 
 /** Imperative handle used by the toolbar (zoom buttons). */
@@ -49,6 +49,7 @@ export function CanvasView() {
       interaction = new Interaction(renderer);
       canvasApi.interaction = interaction;
       canvasApi.renderer = renderer;
+      setRevealHandler((r) => interaction?.flyTo(r, { pad: 48, maxZoom: editor.getState().camera.zoom, ms: 300 }));
       const apply = (s: EditorState, prev?: EditorState) => {
         if (!prev || s.board !== prev.board) renderer.sync(s.board);
         if (!prev || s.camera !== prev.camera) {
@@ -78,6 +79,7 @@ export function CanvasView() {
       unsub?.();
       interaction?.destroy();
       canvasApi.interaction = null;
+      setRevealHandler(null);
       canvasApi.renderer = null;
       if (interaction) renderer.destroy();
     };

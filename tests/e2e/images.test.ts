@@ -47,10 +47,7 @@ describe('large pictures', () => {
       await page.locator('.dock input[type=file]').setInputFiles([{ name: 'full-page.png', mimeType: 'image/png', buffer: stripes }]);
       const width = page.locator('.inspector input[aria-label="Width"]');
       await width.waitFor();
-      // Lands 420 wide (Medium), not the 28px sliver that fitting its height gave.
-      expect(Number(await width.inputValue())).toBe(420);
-
-      await page.getByRole('button', { name: /Original size/ }).click();
+      // Lands at its own size: one picture pixel is one canvas unit, not shrunk to fit the view.
       expect(Number(await width.inputValue())).toBe(600);
       expect(Number(await page.locator('.inspector input[aria-label="Height"]').inputValue())).toBe(9000);
 
@@ -86,6 +83,37 @@ describe('large pictures', () => {
       const c = await contrast(page, { x: spot.x - 40, y: spot.y - 4, width: 80, height: 8 });
       expect(c.min).toBeLessThan(40);
       expect(c.max).toBeGreaterThan(215);
+    } finally {
+      await ctx.close();
+    }
+  });
+
+  it('gives new items the same size at every zoom level', async () => {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const page = await ctx.newPage();
+    try {
+      await page.goto(`http://localhost:${E2E_APP_PORT}`);
+      const bar = page.getByRole('group', { name: 'View' });
+      const dock = page.getByRole('navigation', { name: 'Tools' });
+      const field = (label: string) => page.locator(`.inspector input[aria-label="${label}"]`);
+      const picture = png(300, 200, () => 128);
+      const sizes: Record<string, number[]> = {};
+      for (const [name, clicks, button] of [['zoomed in', 6, 'Zoom in'], ['zoomed out', 11, 'Zoom out']] as const) {
+        for (let i = 0; i < clicks; i++) await bar.getByRole('button', { name: button }).click();
+        // A picture, then a shape dropped with a single click.
+        await page.locator('.dock input[type=file]').setInputFiles([{ name: `${name}.png`, mimeType: 'image/png', buffer: picture }]);
+        await expect.poll(() => page.locator('.inspector .ui-panel-title').textContent()).toBe('Image');
+        const img = [Number(await field('Width').inputValue()), Number(await field('Height').inputValue())];
+        await page.keyboard.press('Escape');
+        await dock.getByRole('button', { name: 'Rectangle' }).click();
+        await page.mouse.click(520, 620);
+        await expect.poll(() => page.locator('.inspector .ui-panel-title').textContent()).toBe('Rectangle');
+        sizes[name] = [...img, Number(await field('Width').inputValue()), Number(await field('Height').inputValue())];
+        await page.keyboard.press('Escape');
+      }
+      // 160% and 50%: same picture size (its own pixels) and same default shape, in canvas units.
+      expect(sizes['zoomed in']).toEqual([300, 200, 120, 120]);
+      expect(sizes['zoomed out']).toEqual(sizes['zoomed in']);
     } finally {
       await ctx.close();
     }

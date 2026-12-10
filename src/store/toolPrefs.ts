@@ -6,7 +6,8 @@ export interface ToolPrefs {
   textPreset: TextPresetId;
   textSize: number;
   textColor: string | null; // null = preset's own color
-  mediaSize: MediaSizeId;
+  /** How big added pictures and videos land. Named `mediaPlace` since sizes became canvas units (was `mediaSize`, screen px). */
+  mediaPlace: MediaSizeId;
   arrowHeads: 'arrow' | 'line' | 'both';
   arrowColor: string;
   arrowWidth: number;
@@ -24,7 +25,7 @@ export interface ToolPrefs {
 }
 
 export type TextPresetId = 'sticky' | 'plain' | 'card' | 'dark';
-export type MediaSizeId = 'small' | 'medium' | 'large';
+export type MediaSizeId = 'original' | 'small' | 'medium' | 'large';
 
 export const TEXT_PRESETS: Record<
   TextPresetId,
@@ -45,19 +46,28 @@ export const TEXT_SIZES = [
 
 export const TEXT_COLORS = ['#1f1d1a', '#5b5750', '#c8412f', '#e0812b', '#2f8f5b', '#3a6ee8', '#7a4fd6', '#ffffff'];
 
-/** Longest side of newly added media, in screen px at the current zoom. */
+/**
+ * Size of newly added media in canvas units, the same at every zoom level, so
+ * a picture added while zoomed in is the same size as one added zoomed out and
+ * stays in proportion with arrows, notes and shapes. "Original" is the
+ * picture's own pixels (1 px = 1 unit), capped only for very large files.
+ */
 export const MEDIA_SIZES: Record<MediaSizeId, { label: string; px: number }> = {
+  original: { label: 'Original', px: 1600 },
   small: { label: 'Small', px: 240 },
   medium: { label: 'Medium', px: 420 },
   large: { label: 'Large', px: 720 },
 };
+
+/** Side of a shape dropped with a click instead of a drag, in canvas units. */
+export const CLICK_SHAPE_SIDE = 120;
 
 const KEY = 'ics:toolPrefs';
 const defaults: ToolPrefs = {
   textPreset: 'sticky',
   textSize: 20,
   textColor: null,
-  mediaSize: 'medium',
+  mediaPlace: 'original',
   arrowHeads: 'arrow',
   arrowColor: '#1f1d1a',
   arrowWidth: 3,
@@ -87,7 +97,9 @@ export const STROKE_WIDTHS = [
 
 function load(): ToolPrefs {
   try {
-    return { ...defaults, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') };
+    const prefs = { ...defaults, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') };
+    if (!(prefs.mediaPlace in MEDIA_SIZES)) prefs.mediaPlace = defaults.mediaPlace;
+    return prefs;
   } catch {
     return defaults;
   }

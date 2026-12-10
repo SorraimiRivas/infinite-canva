@@ -24,6 +24,25 @@ export function viewportSize() {
 
 const GAP = 24;
 
+/** Set by the canvas: glides the camera to a rectangle without zooming in. */
+let reveal: ((r: { x: number; y: number; w: number; h: number }) => void) | null = null;
+export function setRevealHandler(fn: typeof reveal) {
+  reveal = fn;
+}
+
+/**
+ * Items keep their own size whatever the zoom, so something just added can be
+ * larger than the view. When it is, pull back until its full width shows
+ * (from the top, for a tall page) instead of leaving a cropped corner.
+ */
+function revealIfCropped(r: { x: number; y: number; w: number; h: number }) {
+  const { camera } = editor.getState();
+  const view = { w: viewport.w / camera.zoom, h: viewport.h / camera.zoom };
+  if (r.w <= view.w && r.h <= view.h) return;
+  const h = Math.min(r.h, r.w * (viewport.h / viewport.w));
+  reveal?.({ x: r.x, y: r.y, w: r.w, h });
+}
+
 /** Add uploaded/dropped files as image, gif or video items, laid out in a row centered on `at`. */
 export async function insertFiles(files: File[], at: Vec2 = viewportCenter()) {
   const media = files.filter((f) => /^(image|video)\//.test(f.type));
@@ -42,9 +61,9 @@ export async function addToLibrary(files: File[]) {
   return metas;
 }
 
+/** Canvas units, never divided by the zoom: an item's size does not depend on how far in you were when you added it. */
 function mediaMaxSide() {
-  const zoom = editor.getState().camera.zoom;
-  return Math.max(120, Math.min(2400, MEDIA_SIZES[toolPrefs.getState().mediaSize].px / zoom));
+  return MEDIA_SIZES[toolPrefs.getState().mediaPlace].px;
 }
 
 /** Place library assets on the canvas in a row centered on `at`. */
@@ -63,6 +82,8 @@ export function placeAssets(metas: AssetMeta[], at: Vec2 = viewportCenter(), max
     return createImage(frame, m.id, title);
   });
   actions.addItems(items);
+  const top = Math.min(...items.map((i) => i.y));
+  revealIfCropped({ x: at.x - total / 2, y: top, w: total, h: Math.max(...sizes.map((z) => z.h)) });
 }
 
 export function insertLink(rawUrl: string, title = '', at: Vec2 = viewportCenter()) {

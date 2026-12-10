@@ -255,14 +255,14 @@ function TextOptions() {
 }
 
 function MediaSizeOptions() {
-  const size = useToolPrefs((s) => s.mediaSize);
+  const size = useToolPrefs((s) => s.mediaPlace);
   return (
     <MenuGroup label="Size when added">
       <Segmented
         label="Size when added"
         value={size}
         options={(Object.keys(MEDIA_SIZES) as MediaSizeId[]).map((id) => ({ value: id, label: MEDIA_SIZES[id].label }))}
-        onChange={(id) => setToolPrefs({ mediaSize: id })}
+        onChange={(id) => setToolPrefs({ mediaPlace: id })}
       />
     </MenuGroup>
   );
