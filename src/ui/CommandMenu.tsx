@@ -6,7 +6,7 @@ import {
   ArrowUpRight,
   Circle,
   Square,
-  Cursor,
+  NavigationArrow,
   DownloadSimple,
   Hand,
   Keyboard,
@@ -44,7 +44,7 @@ function toolCommand(tool: Tool, label: string, key: string, icon: ReactNode): C
 function staticCommands(): Command[] {
   const zoomFit = () => canvasApi.interaction?.zoomToFit();
   return [
-    toolCommand('select', 'Select', 'V', <Cursor {...I} />),
+    toolCommand('select', 'Select', 'V', <NavigationArrow {...I} />),
     toolCommand('hand', 'Pan', 'H', <Hand {...I} />),
     toolCommand('text', 'Text note', 'T', <TextT {...I} />),
     { id: 'tool:rect', group: 'Tools', label: 'Rectangle', hint: 'R', icon: <Square {...I} />, run: () => (setToolPrefs({ shapeKind: 'rect' }), actions.setTool('shape')) },

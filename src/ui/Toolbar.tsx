@@ -13,7 +13,7 @@ import {
   PenNib,
   Scribble,
   CornersOut,
-  Cursor,
+  NavigationArrow,
   Hand,
   ImageSquare,
   LinkSimple,
@@ -96,7 +96,7 @@ export function Toolbar() {
 
   const toggle = (m: Menu) => setMenu((cur) => (cur === m ? null : m));
   const moveTool = tool === 'hand' ? 'hand' : 'select';
-  const MoveIcon = moveTool === 'hand' ? Hand : Cursor;
+  const MoveIcon = moveTool === 'hand' ? Hand : NavigationArrow;
 
   const group = (m: Exclude<Menu, null>, label: string) => ({ open: menu === m, onToggle: () => toggle(m), caret: true, options: 'bar' as const, label });
   const pickFiles = () => fileRef.current?.click();
@@ -110,7 +110,7 @@ export function Toolbar() {
           popover={
             <>
               <BarButton text on={tool === 'select'} label="Select (V)" onClick={() => actions.setTool('select')}>
-                <Cursor size={16} /> Select
+                <NavigationArrow size={16} /> Select
               </BarButton>
               <BarButton text on={tool === 'hand'} label="Pan (H)" onClick={() => actions.setTool('hand')}>
                 <Hand size={16} /> Pan
