@@ -843,20 +843,14 @@ a.ui-icon-button {
 .ui-bar-button:active {
   transform: scale(0.94);
 }
-/* Chosen: the key stays pressed in. A pale well cut into the bar, shaded along its top edge and
-   catching light along the bottom, with the icon in the accent colour. */
+/* Chosen: the key stays pressed in. A well cut into the bar (pale by day, a dark pit by night),
+   shaded under its top edge, with the icon in the accent colour. */
 .ui-bar-button.on,
+.ui-bar-button.on:hover,
 .ui-bar-tool:has(> .ui-bar-button.on) {
-  background: var(--surface-sunken);
-  color: var(--accent);
-  box-shadow:
-    inset 0 2px 3px rgb(0 0 0 / 0.22),
-    inset 0 0 0 1px rgb(0 0 0 / 0.1),
-    0 1px 0 color-mix(in srgb, var(--on-accent) 8%, transparent);
-}
-.ui-bar-button.on:hover {
-  background: var(--surface-sunken);
-  color: var(--accent);
+  background: var(--well);
+  color: var(--well-ink);
+  box-shadow: var(--well-shadow);
 }
 .ui-bar-button.on > svg {
   transform: translateY(1px);
@@ -907,7 +901,7 @@ a.ui-icon-button {
 /* In the chosen key the arrow gets its own space, set in from the edge by about as much as the icon is. */
 .ui-bar-tool:has(> .ui-bar-button.on) > .ui-bar-caret {
   right: 5px;
-  color: var(--accent);
+  color: var(--well-ink);
 }
 .ui-bar-tool:has(> .ui-bar-button.on) > .ui-bar-button {
   width: calc(var(--tool-h) - 2px);
