@@ -43,7 +43,13 @@ describe('shape tool', () => {
     const dock = page.getByRole('navigation', { name: 'Tools' });
 
     // Pick Ellipse from the shape tool's options: it becomes the one checked kind.
-    await dock.getByRole('button', { name: 'Rectangle' }).locator('..').getByRole('button', { name: 'Options' }).click();
+    // Idle tools show no arrow; the arrow appears on hover, joined to its tool, and opens the options.
+    const tool = dock.getByRole('button', { name: 'Rectangle' });
+    const arrowOf = tool.locator('..').getByRole('button', { name: 'Options' });
+    expect(await arrowOf.evaluate((el) => getComputedStyle(el).opacity)).toBe('0');
+    await tool.hover();
+    await expect.poll(() => arrowOf.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
+    await arrowOf.click();
     const options = page.getByRole('group', { name: 'Shape options' });
     await options.getByRole('radio', { name: 'Ellipse' }).click();
     await expect.poll(() => dock.getByRole('button', { name: 'Ellipse' }).getAttribute('aria-pressed')).toBe('true');

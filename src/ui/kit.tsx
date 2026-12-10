@@ -565,9 +565,10 @@ export function BarSeparator() {
 }
 
 /**
- * A bar button with its options. With `caret`, the arrow to the right of the
- * button opens them, and so does clicking the button when it is already the
- * chosen tool. The options show as a popover over the button, or with
+ * A bar button with its options. With `caret`, an arrow joined to the right
+ * of the button opens them, and so does clicking the button when it is
+ * already the chosen tool. The arrow shows only on the chosen tool, or while
+ * a tool is hovered or focused, so the bar does not read as a row of arrows. The options show as a popover over the button, or with
  * `options="bar"` as a compact bar sitting just above the whole bar (the
  * bar must be positioned by the page, as the dock is).
  */
@@ -599,17 +600,22 @@ export function BarGroup({
       onClickCapture={(e) => {
         if (!caret) return;
         const t = (e.target as HTMLElement).closest('.ui-bar-button');
-        if (t?.parentElement === e.currentTarget && t.classList.contains('on')) {
+        if (t?.parentElement?.classList.contains('ui-bar-tool') && t.classList.contains('on')) {
           e.stopPropagation();
           onToggle();
         }
       }}
     >
-      {children}
-      {caret && (
-        <button type="button" className={cx('ui-bar-caret', open && 'open')} aria-label="Options" title="Options" aria-expanded={open} onClick={onToggle}>
-          <CaretUp size={9} weight="bold" />
-        </button>
+      {caret ? (
+        // The tool and its arrow are one key: they share a shape, and press in together when the tool is chosen.
+        <span className={cx('ui-bar-tool', open && 'open')}>
+          {children}
+          <button type="button" className={cx('ui-bar-caret', open && 'open')} aria-label="Options" title="Options" aria-expanded={open} onClick={onToggle}>
+            <CaretUp size={9} weight="bold" />
+          </button>
+        </span>
+      ) : (
+        children
       )}
       {open &&
         (options === 'bar' ? (

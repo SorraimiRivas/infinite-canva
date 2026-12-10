@@ -18,7 +18,7 @@ import { Compass, EmptyBoard, Toast } from './ui/CanvasOverlays';
 import { CommandMenu, ShortcutsSheet, useShellShortcuts } from './ui/CommandMenu';
 
 /** Narrowest visible canvas that fits the dock and the view bar on one row. */
-const BARS_SIDE_BY_SIDE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 900 : 860;
+const BARS_SIDE_BY_SIDE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 900 : 780;
 
 export function App() {
   const [ready, setReady] = useState(false);
