@@ -840,41 +840,134 @@ a.ui-icon-button {
   display: flex;
   align-items: center;
 }
-/* The options caret sits in the tool's corner and shows on hover or when the tool is chosen. */
+/* Options shown as a bar belong to the whole bar, not to one tool. */
+.ui-bar-group.bar {
+  position: static;
+}
+/* The options arrow sits to the right of its tool. */
 .ui-bar-caret {
-  position: absolute;
-  right: 1px;
-  bottom: 1px;
   display: grid;
+  flex: none;
   place-items: center;
-  width: 12px;
-  height: 12px;
+  width: 14px;
+  height: var(--tool-h);
+  margin-left: -1px;
   padding: 0;
   border: 0;
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
   background: transparent;
-  color: var(--ink);
-  opacity: 0;
+  color: var(--ink-faint);
   cursor: pointer;
-  transition: opacity var(--dur-fast);
+  transition: background var(--dur-fast), color var(--dur-fast);
 }
-.ui-bar-group:hover .ui-bar-caret,
+.ui-bar-caret:hover,
 .ui-bar-caret.open,
-.ui-bar-caret:focus-visible,
-.ui-bar-group:has(.ui-bar-button.on) .ui-bar-caret {
-  opacity: 1;
+.ui-bar-group:has(> .ui-bar-button.on) .ui-bar-caret {
+  color: var(--ink);
 }
-.ui-bar-group:has(.ui-bar-button.on) .ui-bar-caret {
-  color: var(--on-accent);
+.ui-bar-caret:hover,
+.ui-bar-caret.open {
+  background: var(--surface-hover);
 }
-.ui-bar-caret:hover {
-  background: color-mix(in srgb, var(--ink) 14%, transparent);
+.ui-bar-caret:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.ui-bar-caret svg {
+  transition: transform var(--dur-fast) var(--ease-out);
 }
 .ui-bar-caret.open svg {
   transform: rotate(180deg);
 }
+
+/* A tool's options as one compact row just above the bar. */
+.ui-options-bar {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  width: max-content;
+  min-height: var(--tool-h);
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  color: var(--ink);
+  box-shadow: var(--shadow-pop);
+  white-space: nowrap;
+  transform: translateX(-50%);
+  animation: ui-pop-in var(--dur-pop) var(--ease-out);
+}
+.ui-options-bar .ui-segmented {
+  flex: none;
+  width: auto;
+}
+.ui-options-bar .ui-segmented button {
+  flex: none;
+  min-width: 26px;
+  padding: 0 6px;
+}
+.ui-options-bar .ui-bar-button {
+  width: var(--control-h);
+  height: var(--control-h);
+}
+.ui-options-bar .ui-bar-button.text {
+  width: auto;
+  min-width: 0;
+  padding: 0 8px;
+  gap: 6px;
+}
+.ui-options-bar .ui-bar-sep {
+  margin: 0;
+}
+.ui-options-bar .ui-input {
+  width: 190px;
+}
+.ui-options-bar form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ui-bar-pop {
+  position: relative;
+  display: inline-flex;
+}
+.ui-bar-pop .ui-popover {
+  min-width: 0;
+  padding: 10px;
+  white-space: normal;
+}
+.ui-bar-pop .ui-popover.wide {
+  min-width: 260px;
+  padding: 6px;
+}
+.ui-bar-pop .ui-swatches {
+  flex-wrap: nowrap;
+}
+.ui-color-chip {
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 18%, transparent), 0 0 0 1px var(--line-strong);
+}
+.ui-color-chip.ring {
+  border: 3px solid transparent;
+  box-shadow: none;
+}
+.ui-color-chip.none {
+  background: linear-gradient(135deg, transparent 44%, var(--danger) 44%, var(--danger) 56%, transparent 56%), var(--surface);
+}
+.ui-color-chip.ring.none {
+  border-color: var(--line-strong);
+}
 /* A bar with an open popover rises above other floating cards. */
-.ui-bar:has(.ui-popover) {
+.ui-bar:has(.ui-popover),
+.ui-bar:has(.ui-options-bar) {
   z-index: 7;
 }
 
@@ -1129,6 +1222,32 @@ a.ui-icon-button {
   .ui-kbd,
   .ui-bar-caret {
     display: none;
+  }
+  /* On touch screens the options wrap inside the screen width, and their small cards centre on the options bar. */
+  .ui-options-bar {
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: calc(100vw - 16px);
+    row-gap: 8px;
+    padding: 8px;
+    white-space: normal;
+  }
+  .ui-options-bar .ui-bar-sep {
+    display: none;
+  }
+  .ui-options-bar form {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .ui-bar-pop {
+    position: static;
+  }
+  .ui-bar-pop .ui-popover {
+    max-width: calc(100vw - 32px);
+  }
+  .ui-bar-pop .ui-swatches {
+    flex-wrap: wrap;
+    justify-content: center;
   }
   .ui-swatches {
     gap: 8px;

@@ -44,11 +44,21 @@ describe('shape tool', () => {
 
     // Pick Ellipse from the shape tool's options: it becomes the one checked kind.
     await dock.getByRole('button', { name: 'Rectangle' }).locator('..').getByRole('button', { name: 'Options' }).click();
-    await page.locator('.ui-popover .ui-menu-item', { hasText: 'Ellipse' }).click();
+    const options = page.getByRole('group', { name: 'Shape options' });
+    await options.getByRole('radio', { name: 'Ellipse' }).click();
     await expect.poll(() => dock.getByRole('button', { name: 'Ellipse' }).getAttribute('aria-pressed')).toBe('true');
-    await dock.getByRole('button', { name: 'Ellipse' }).locator('..').getByRole('button', { name: 'Options' }).click();
-    const checked = await page.locator('.ui-popover .ui-menu-item').evaluateAll((els) => els.filter((e) => e.querySelector('.ui-menu-check svg')).map((e) => e.querySelector('.ui-menu-text')!.textContent));
-    expect(checked).toEqual(['Ellipse']);
+    // The options sit in one compact bar just above the dock, and exactly one kind is checked.
+    const [bar, dockBox] = [(await options.boundingBox())!, (await dock.boundingBox())!];
+    expect(bar.height).toBeLessThan(48);
+    expect(dockBox.y - (bar.y + bar.height)).toBeGreaterThanOrEqual(4);
+    expect(dockBox.y - (bar.y + bar.height)).toBeLessThan(16);
+    expect(await options.getByRole('radio', { checked: true }).evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))).toEqual(['Ellipse (O)']);
+    // Clicking the chosen tool again closes the options, and once more opens them, without leaving the tool.
+    await dock.getByRole('button', { name: 'Ellipse' }).click();
+    await expect.poll(() => options.count()).toBe(0);
+    await dock.getByRole('button', { name: 'Ellipse' }).click();
+    await expect.poll(() => options.count()).toBe(1);
+    expect(await dock.getByRole('button', { name: 'Ellipse' }).getAttribute('aria-pressed')).toBe('true');
     await page.keyboard.press('Escape');
 
     // Drag up-left from (700, 500) to (460, 340): a 240×160 screen-px ellipse.

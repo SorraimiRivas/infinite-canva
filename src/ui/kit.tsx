@@ -565,9 +565,11 @@ export function BarSeparator() {
 }
 
 /**
- * A bar button with a popover of options. With `caret`, a small corner caret
- * opens it, and so does clicking the button when it is already the chosen
- * tool (Figma style).
+ * A bar button with its options. With `caret`, the arrow to the right of the
+ * button opens them, and so does clicking the button when it is already the
+ * chosen tool. The options show as a popover over the button, or with
+ * `options="bar"` as a compact bar sitting just above the whole bar (the
+ * bar must be positioned by the page, as the dock is).
  */
 export function BarGroup({
   children,
@@ -577,6 +579,8 @@ export function BarGroup({
   caret,
   wide,
   align,
+  options = 'popover',
+  label,
 }: {
   children: ReactNode;
   popover: ReactNode;
@@ -585,14 +589,17 @@ export function BarGroup({
   caret?: boolean;
   wide?: boolean;
   align?: 'center' | 'end';
+  options?: 'popover' | 'bar';
+  /** Names the options bar for assistive tech. */
+  label?: string;
 }) {
   return (
     <div
-      className="ui-bar-group"
+      className={cx('ui-bar-group', options === 'bar' && 'bar')}
       onClickCapture={(e) => {
-        if (!caret || open) return;
+        if (!caret) return;
         const t = (e.target as HTMLElement).closest('.ui-bar-button');
-        if (t?.classList.contains('on')) {
+        if (t?.parentElement === e.currentTarget && t.classList.contains('on')) {
           e.stopPropagation();
           onToggle();
         }
@@ -601,16 +608,45 @@ export function BarGroup({
       {children}
       {caret && (
         <button type="button" className={cx('ui-bar-caret', open && 'open')} aria-label="Options" title="Options" aria-expanded={open} onClick={onToggle}>
-          <CaretUp size={8} weight="bold" />
+          <CaretUp size={9} weight="bold" />
         </button>
       )}
-      {open && (
-        <Popover wide={wide} align={align}>
-          {popover}
-        </Popover>
-      )}
+      {open &&
+        (options === 'bar' ? (
+          <div className="ui-options-bar" role="group" aria-label={label ?? 'Options'}>
+            {popover}
+          </div>
+        ) : (
+          <Popover wide={wide} align={align}>
+            {popover}
+          </Popover>
+        ))}
     </div>
   );
+}
+
+/**
+ * A small button inside an options bar that opens its own popover: a colour
+ * chip with its swatches, or a help mark with its tips.
+ */
+export function BarPop({ label, children, popover, wide }: { label: string; children: ReactNode; popover: ReactNode | ((close: () => void) => ReactNode); wide?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLSpanElement>(null);
+  useDismiss(ref, open, () => setOpen(false));
+  return (
+    <span className="ui-bar-pop" ref={ref}>
+      <button type="button" className={cx('ui-bar-button', open && 'open')} title={label} aria-label={label} aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        {children}
+      </button>
+      {open && <Popover wide={wide}>{typeof popover === 'function' ? popover(() => setOpen(false)) : popover}</Popover>}
+    </span>
+  );
+}
+
+/** The current colour on a BarPop button: a filled chip, or a ring for an outline colour. */
+export function ColorChip({ color, ring }: { color: string; ring?: boolean }) {
+  const none = color === 'transparent';
+  return <span className={cx('ui-color-chip', ring && 'ring', none && 'none')} style={none ? undefined : ring ? { borderColor: color } : { background: color }} />;
 }
 
 // ---------------------------------------------------------------- popovers and menus
@@ -908,5 +944,14 @@ export function PanelResizer({
         e.stopPropagation();
       }}
     />
+  );
+}
+
+/** A short line drawn solid, dashed or dotted, for line-style choices. */
+export function DashMark({ dash }: { dash: 'solid' | 'dashed' | 'dotted' }) {
+  return (
+    <svg width="18" height="16" viewBox="0 0 18 16" aria-hidden>
+      <line x1="2" y1="8" x2="16" y2="8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeDasharray={dash === 'dashed' ? '4 3' : dash === 'dotted' ? '0.1 3.5' : undefined} />
+    </svg>
   );
 }
