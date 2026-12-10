@@ -1,11 +1,12 @@
 import type { Item, Vec2 } from '../model/types';
 import type { AssetMeta } from '../model/types';
-import { createArrow, createGif, createImage, createLink, createShape, createText, createVideo, normalizeUrl } from '../model/factory';
-import { fitSize } from '../model/geometry';
+import { createGif, createImage, createLink, createText, createVideo, normalizeUrl } from '../model/factory';
+import { placeSize } from '../model/geometry';
 import { ingestFile } from '../persist/db';
 import { actions, editor } from '../store/store';
 import { LINK_CARD, measureTextHeight } from './textStyle';
 import { MEDIA_SIZES, textStyleFromPrefs, toolPrefs } from '../store/toolPrefs';
+import { newItemScale } from './scale';
 
 const viewport = { w: window.innerWidth, h: window.innerHeight };
 export function setViewportSize(w: number, h: number) {
@@ -23,6 +24,25 @@ export function viewportSize() {
 }
 
 const GAP = 24;
+
+/** Set by the canvas: glides the camera to a rectangle without zooming in. */
+let reveal: ((r: { x: number; y: number; w: number; h: number }) => void) | null = null;
+export function setRevealHandler(fn: typeof reveal) {
+  reveal = fn;
+}
+
+/**
+ * Items keep their own size whatever the zoom, so something just added can be
+ * larger than the view. When it is, pull back until its full width shows
+ * (from the top, for a tall page) instead of leaving a cropped corner.
+ */
+function revealIfCropped(r: { x: number; y: number; w: number; h: number }) {
+  const { camera } = editor.getState();
+  const view = { w: viewport.w / camera.zoom, h: viewport.h / camera.zoom };
+  if (r.w <= view.w && r.h <= view.h) return;
+  const h = Math.min(r.h, r.w * (viewport.h / viewport.w));
+  reveal?.({ x: r.x, y: r.y, w: r.w, h });
+}
 
 /** Add uploaded/dropped files as image, gif or video items, laid out in a row centered on `at`. */
 export async function insertFiles(files: File[], at: Vec2 = viewportCenter()) {
@@ -42,15 +62,17 @@ export async function addToLibrary(files: File[]) {
   return metas;
 }
 
+/** "Original" is the picture's own pixels at any zoom; the preset sizes follow the zoom step like other new items. */
 function mediaMaxSide() {
-  const zoom = editor.getState().camera.zoom;
-  return Math.max(120, Math.min(2400, MEDIA_SIZES[toolPrefs.getState().mediaSize].px / zoom));
+  const id = toolPrefs.getState().mediaPlace;
+  const px = MEDIA_SIZES[id].px;
+  return id === 'original' ? px : px * newItemScale(editor.getState().camera.zoom);
 }
 
 /** Place library assets on the canvas in a row centered on `at`. */
 export function placeAssets(metas: AssetMeta[], at: Vec2 = viewportCenter(), maxSide = mediaMaxSide()) {
   if (!metas.length) return;
-  const sizes = metas.map((m) => fitSize(m.width ?? 400, m.height ?? 300, maxSide));
+  const sizes = metas.map((m) => placeSize(m.width ?? 400, m.height ?? 300, maxSide));
   const total = sizes.reduce((s, z) => s + z.w, 0) + GAP * (sizes.length - 1);
   let x = at.x - total / 2;
   const items: Item[] = metas.map((m, i) => {
@@ -63,6 +85,8 @@ export function placeAssets(metas: AssetMeta[], at: Vec2 = viewportCenter(), max
     return createImage(frame, m.id, title);
   });
   actions.addItems(items);
+  const top = Math.min(...items.map((i) => i.y));
+  revealIfCropped({ x: at.x - total / 2, y: top, w: total, h: Math.max(...sizes.map((z) => z.h)) });
 }
 
 export function insertLink(rawUrl: string, title = '', at: Vec2 = viewportCenter()) {
@@ -74,9 +98,11 @@ export function insertLink(rawUrl: string, title = '', at: Vec2 = viewportCenter
 }
 
 export function insertText(text: string, at: Vec2, opts: { edit?: boolean; centered?: boolean } = {}) {
-  const style = textStyleFromPrefs();
-  const w = Math.round(Math.max(160, style.fontSize * 13));
-  const item = { ...createText({ x: at.x, y: at.y, w, h: 60 }, text), ...style };
+  const k = newItemScale(editor.getState().camera.zoom);
+  const prefs = textStyleFromPrefs();
+  const style = { ...prefs, fontSize: prefs.fontSize * k, padding: prefs.padding * k, radius: prefs.radius * k };
+  const w = Math.max(160, prefs.fontSize * 13) * k;
+  const item = { ...createText({ x: at.x, y: at.y, w, h: 60 * k }, text), ...style };
   item.h = measureTextHeight(item);
   if (opts.centered) {
     item.x -= w / 2;
@@ -89,22 +115,5 @@ export function insertText(text: string, at: Vec2, opts: { edit?: boolean; cente
 
 export const placeAsset = (m: AssetMeta, at?: Vec2) => placeAssets([m], at);
 
-// ---------- prebuilt components ----------
-
-export type ComponentId = 'arrow' | 'line' | 'rect' | 'ellipse';
-export const componentDragType = 'application/x-ics-component';
 export const assetDragType = 'application/x-ics-asset';
 
-/** Drop a prebuilt component centered on `at`, sized for the current zoom. */
-export function placeComponent(id: ComponentId, at: Vec2 = viewportCenter()) {
-  const zoom = editor.getState().camera.zoom;
-  const u = Math.min(20, Math.max(0.05, 1 / zoom)); // one screen px in world units
-  if (id === 'arrow' || id === 'line') {
-    const half = 100 * u;
-    actions.addItems([createArrow({ x: at.x - half, y: at.y }, { x: at.x + half, y: at.y }, id === 'arrow')]);
-    return;
-  }
-  const w = (id === 'ellipse' ? 160 : 200) * u;
-  const h = (id === 'ellipse' ? 160 : 130) * u;
-  actions.addItems([createShape({ x: at.x - w / 2, y: at.y - h / 2, w, h }, id === 'rect' ? 'rect' : 'ellipse')]);
-}

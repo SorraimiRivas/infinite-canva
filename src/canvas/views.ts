@@ -14,11 +14,11 @@ import type {
   VideoItem,
   Vec2,
 } from '../model/types';
-import { domainOf } from '../model/factory';
+import { domainOf, shapePolygon } from '../model/factory';
 import { VGraphics } from './vgraphics';
 import { arrowControl, arrowPoints, isZero, len, lerp, mul, pointAlong, quadAt, sub } from '../model/curves';
 import getStroke from 'perfect-freehand';
-import { gifSource, imageTexture, videoElement } from './media';
+import { gifSource, imageTiles, videoElement } from './media';
 import { FONT_FAMILY, linkMetaStyle, linkTitleStyle, textStyleFor } from './textStyle';
 
 /** One Pixi display object tree per board item. */
@@ -85,7 +85,7 @@ function roundedMask(g: Graphics, w: number, h: number, r: number) {
 /** Shared base for image / gif / video: placeholder, sprite, rounded mask. */
 abstract class MediaView<T extends ImageItem | GifItem | VideoItem> extends ItemView<T> {
   protected placeholder = new VGraphics();
-  protected display: Sprite | null = null;
+  protected display: Container | null = null;
   protected mask = new VGraphics();
 
   constructor(item: T) {
@@ -96,7 +96,7 @@ abstract class MediaView<T extends ImageItem | GifItem | VideoItem> extends Item
     this.ready = this.load().catch(() => {});
   }
 
-  protected abstract createDisplay(): Promise<Sprite | null>;
+  protected abstract createDisplay(): Promise<Container | null>;
 
   private async load() {
     const d = await this.createDisplay();
@@ -143,8 +143,17 @@ abstract class MediaView<T extends ImageItem | GifItem | VideoItem> extends Item
 
 export class ImageView extends MediaView<ImageItem> {
   protected async createDisplay() {
-    const tex = await imageTexture(this.item.assetId);
-    return tex ? new Sprite(tex) : null;
+    const img = await imageTiles(this.item.assetId);
+    if (!img) return null;
+    if (img.tiles.length === 1) return new Sprite(img.tiles[0].texture);
+    // Too large for one texture: lay the tiles out at their pixel positions.
+    const c = new Container();
+    for (const t of img.tiles) {
+      const s = new Sprite(t.texture);
+      s.position.set(t.x, t.y);
+      c.addChild(s);
+    }
+    return c;
   }
 }
 
@@ -204,7 +213,7 @@ export class VideoView extends MediaView<VideoItem> {
       this.video.removeAttribute('src');
       this.video.load();
     }
-    const tex = this.display?.texture;
+    const tex = (this.display as Sprite | null)?.texture;
     super.destroy();
     tex?.destroy(true);
   }
@@ -245,7 +254,9 @@ export class TextView extends ItemView<TextItem> {
   }
 
   setTextResolution(r: number) {
-    if (this.text.resolution !== r) this.text.resolution = r;
+    // A small note made while zoomed in needs many pixels per unit to stay sharp; a huge one made zoomed out needs few.
+    const fit = fitTextResolution(r, Math.max(this.item.w, this.item.h));
+    if (this.text.resolution !== fit) this.text.resolution = fit;
   }
 
   setEditing(editing: boolean) {
@@ -290,8 +301,8 @@ export class LinkView extends ItemView<LinkItem> {
   }
 
   setTextResolution(r: number) {
-    this.title.resolution = r;
-    this.meta.resolution = r;
+    this.title.resolution = Math.min(4, Math.max(1, r));
+    this.meta.resolution = Math.min(4, Math.max(1, r));
   }
 }
 
@@ -423,8 +434,9 @@ export class ArrowView extends ItemView<ArrowItem> {
     const a = item.start.point;
     const b = item.end.point;
     const w = item.strokeWidth;
-    const head = 6 + w * 2.2;
-    const pts = arrowPoints(item, a, b, { x: 0, y: 0 }, 32);
+    const k = item.scale ?? 1;
+    const head = 6 * k + w * 2.2;
+    const pts = arrowPoints(item, a, b, { x: 0, y: 0 });
     // Tangents at the ends for the heads.
     const tA = sub(pts[0], pts[1]);
     const tB = sub(pts[pts.length - 1], pts[pts.length - 2]);
@@ -437,7 +449,7 @@ export class ArrowView extends ItemView<ArrowItem> {
     line[0] = trim(pts[0], tA, item.startHead);
     line[line.length - 1] = trim(pts[pts.length - 1], tB, item.endHead);
     const g = this.g.clear();
-    strokeDashed(g, line, item.dash, w);
+    strokeDashed(g, line, item.dash, w, k);
     g.stroke({ width: w, color: canvasInk(item.color), cap: 'round', join: 'round' });
     const drawHead = (p: Vec2, t: Vec2, kind: ArrowItem['endHead']) => {
       if (kind === 'arrow') {
@@ -457,18 +469,19 @@ export class ArrowView extends ItemView<ArrowItem> {
 
     // Label pill at the curve's midpoint.
     this.label.text = item.label;
+    if (this.label.style.fontSize !== 14 * k) this.label.style.fontSize = 14 * k;
     this.labelBg.clear();
     this.label.visible = !!item.label;
     if (item.label) {
       const mid = item.via?.length ? pointAlong(pts, 0.5) : item.bend ? quadAt(a, arrowControl(a, b, item.bend), b, 0.5) : lerp(a, b, 0.5);
-      const pw = this.label.width + 14;
-      const ph = this.label.height + 6;
-      this.labelBg.roundRect(mid.x - pw / 2, mid.y - ph / 2, pw, ph, ph / 2).fill('#ffffff').stroke({ width: 1, color: item.color, alpha: 0.35 });
+      const pw = this.label.width + 14 * k;
+      const ph = this.label.height + 6 * k;
+      this.labelBg.roundRect(mid.x - pw / 2, mid.y - ph / 2, pw, ph, ph / 2).fill('#ffffff').stroke({ width: k, color: item.color, alpha: 0.35 });
       this.label.position.set(mid.x - this.label.width / 2, mid.y - this.label.height / 2);
     }
   }
   setTextResolution(r: number) {
-    this.label.resolution = r;
+    this.label.resolution = fitTextResolution(r, 240 * (this.item.scale ?? 1));
   }
   setEditing(editing: boolean) {
     this.label.visible = !editing && !!this.item.label;
@@ -476,15 +489,20 @@ export class ArrowView extends ItemView<ArrowItem> {
   }
 }
 
+/** Text resolution capped so a text texture of this side (canvas units) stays within a sane pixel size. */
+function fitTextResolution(wanted: number, side: number): number {
+  return Math.max(0.25, Math.min(wanted, 4096 / Math.max(1, side)));
+}
+
 /** Polyline into `g` as solid, dashed or dotted (caller strokes). */
-function strokeDashed(g: Graphics, pts: Vec2[], dash: ArrowItem['dash'], w: number) {
+function strokeDashed(g: Graphics, pts: Vec2[], dash: ArrowItem['dash'], w: number, k = 1) {
   if (dash === 'solid') {
     g.moveTo(pts[0].x, pts[0].y);
     for (const p of pts.slice(1)) g.lineTo(p.x, p.y);
     return;
   }
-  const on = dash === 'dashed' ? w * 3 + 6 : 0.1;
-  const off = dash === 'dashed' ? w * 2 + 6 : w * 2 + 2;
+  const on = dash === 'dashed' ? w * 3 + 6 * k : 0.1 * k;
+  const off = dash === 'dashed' ? w * 2 + 6 * k : w * 2 + 2 * k;
   let drawing = true;
   let left = on;
   g.moveTo(pts[0].x, pts[0].y);
@@ -518,7 +536,9 @@ export class ShapeView extends ItemView<ShapeItem> {
   draw(item: ShapeItem) {
     const { w, h } = item;
     const g = this.g.clear();
-    if (item.shape === 'ellipse') g.ellipse(w / 2, h / 2, w / 2, h / 2);
+    const poly = shapePolygon(item.shape, w, h);
+    if (poly) g.poly(poly.flatMap((p) => [p.x, p.y]), true);
+    else if (item.shape === 'ellipse') g.ellipse(w / 2, h / 2, w / 2, h / 2);
     else g.roundRect(0, 0, w, h, Math.min(item.radius, w / 2, h / 2));
     if (item.fill !== 'transparent') g.fill(canvasShapeFill(item.fill));
     if (item.strokeWidth > 0 && item.stroke !== 'transparent')

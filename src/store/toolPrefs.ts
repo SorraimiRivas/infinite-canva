@@ -1,12 +1,13 @@
 import { createStore, useStore } from 'zustand';
-import type { TextItem } from '../model/types';
+import type { ShapeKind, TextItem } from '../model/types';
 
 /** Options chosen in the dock's tool popups. Applied to newly created items. */
 export interface ToolPrefs {
   textPreset: TextPresetId;
   textSize: number;
   textColor: string | null; // null = preset's own color
-  mediaSize: MediaSizeId;
+  /** How big added pictures and videos land. Named `mediaPlace` since sizes became canvas units (was `mediaSize`, screen px). */
+  mediaPlace: MediaSizeId;
   arrowHeads: 'arrow' | 'line' | 'both';
   arrowColor: string;
   arrowWidth: number;
@@ -18,10 +19,15 @@ export interface ToolPrefs {
   penColor: string;
   penWidth: number;
   penFill: string;
+  shapeKind: ShapeKind;
+  shapeFill: string;
+  shapeStroke: string;
+  /** New items are sized for the zoom you are working at (see canvas/scale.ts). Off = one fixed canvas size. */
+  followZoom: boolean;
 }
 
 export type TextPresetId = 'sticky' | 'plain' | 'card' | 'dark';
-export type MediaSizeId = 'small' | 'medium' | 'large';
+export type MediaSizeId = 'original' | 'small' | 'medium' | 'large';
 
 export const TEXT_PRESETS: Record<
   TextPresetId,
@@ -42,19 +48,27 @@ export const TEXT_SIZES = [
 
 export const TEXT_COLORS = ['#1f1d1a', '#5b5750', '#c8412f', '#e0812b', '#2f8f5b', '#3a6ee8', '#7a4fd6', '#ffffff'];
 
-/** Longest side of newly added media, in screen px at the current zoom. */
+/**
+ * Size of newly added media. "Original" is the picture's own pixels (1 px =
+ * 1 canvas unit) whatever the zoom, capped only for very large files. The
+ * other sizes are screen pixels at the zoom step you are working at.
+ */
 export const MEDIA_SIZES: Record<MediaSizeId, { label: string; px: number }> = {
+  original: { label: 'Original', px: 1600 },
   small: { label: 'Small', px: 240 },
   medium: { label: 'Medium', px: 420 },
   large: { label: 'Large', px: 720 },
 };
+
+/** Side of a shape dropped with a click instead of a drag, before the zoom step is applied. */
+export const CLICK_SHAPE_SIDE = 120;
 
 const KEY = 'ics:toolPrefs';
 const defaults: ToolPrefs = {
   textPreset: 'sticky',
   textSize: 20,
   textColor: null,
-  mediaSize: 'medium',
+  mediaPlace: 'original',
   arrowHeads: 'arrow',
   arrowColor: '#1f1d1a',
   arrowWidth: 3,
@@ -66,7 +80,14 @@ const defaults: ToolPrefs = {
   penColor: '#1f1d1a',
   penWidth: 3,
   penFill: 'transparent',
+  shapeKind: 'rect',
+  shapeFill: '#dbe6ff',
+  shapeStroke: '#3a6ee8',
+  followZoom: true,
 };
+
+export const SHAPE_FILLS = ['transparent', '#dbe6ff', '#fff6c9', '#ffd9d2', '#d8f0e2', '#ece3ff', '#1f1d1a'];
+export const SHAPE_STROKES = ['transparent', '#1f1d1a', '#c8412f', '#e0812b', '#2f8f5b', '#3a6ee8', '#7a4fd6'];
 
 export const STROKE_COLORS = ['#1f1d1a', '#5b5750', '#c8412f', '#e0812b', '#e6c02e', '#2f8f5b', '#3a6ee8', '#7a4fd6'];
 export const STROKE_WIDTHS = [
@@ -78,7 +99,9 @@ export const STROKE_WIDTHS = [
 
 function load(): ToolPrefs {
   try {
-    return { ...defaults, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') };
+    const prefs = { ...defaults, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') };
+    if (!(prefs.mediaPlace in MEDIA_SIZES)) prefs.mediaPlace = defaults.mediaPlace;
+    return prefs;
   } catch {
     return defaults;
   }

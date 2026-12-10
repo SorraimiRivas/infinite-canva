@@ -62,6 +62,11 @@ export class Renderer {
     return this.app.canvas;
   }
 
+  /** Pixi only follows window resizes; call this when the host changes size for another reason (a panel opens, closes or is dragged). */
+  fitHost() {
+    if (this.app.renderer) this.app.resize();
+  }
+
   destroy() {
     clearTimeout(this.textResTimer);
     for (const v of this.views.values()) v.destroy();
@@ -370,9 +375,10 @@ export class Renderer {
     return Math.min(32, Math.max(1, 2 ** Math.ceil(Math.log2(Math.max(1, px)))));
   }
 
+  /** Pixels per canvas unit that text wants at this zoom. Each view caps it by its own size (see fitTextResolution). */
   private textResolution() {
     const dpr = window.devicePixelRatio || 1;
-    return Math.min(4, Math.max(1, Math.ceil(this.camera.zoom * dpr * 2) / 2));
+    return Math.min(16, Math.max(0.5, Math.ceil(this.camera.zoom * dpr * 2) / 2));
   }
 
   worldToScreen(p: Vec2): Vec2 {

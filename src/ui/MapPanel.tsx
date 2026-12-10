@@ -1,14 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CaretDown, CaretUp, MapTrifold, PushPin } from '@phosphor-icons/react';
+import { CaretDown, MapTrifold, PushPin } from '@phosphor-icons/react';
 import type { Board, Camera, Territory } from '../model/types';
 import { aabb, unionRects, type Rect } from '../model/geometry';
 import { groupingOf, territoryShape, TERRITORY_COLORS } from '../model/territories';
 import { actions, editor, useEditor } from '../store/store';
-import { mapState, useMapState } from '../store/mapState';
+import { mapState, toggleMap, useMapState } from '../store/mapState';
 import { viewportSize } from '../canvas/insert';
 import { canvasApi } from '../canvas/CanvasView';
-import { isMobile } from '../store/uiState';
-import { Toggle } from './fields';
+import { Card, Hint, Meta, Row, Slider, Swatches, TextInput, ToggleRow } from './kit';
 import { onThemeChange } from '../theme/theme';
 
 const MAP_W = 222;
@@ -29,28 +28,24 @@ function fit(world: Rect) {
   return { s, ox: (MAP_W - world.w * s) / 2 - world.x * s, oy: (MAP_H - world.h * s) / 2 - world.y * s };
 }
 
-/** Bottom-right map: minimap of the whole board and a legend of its territories. */
+/** Map card above the view bar: minimap of the whole board and a legend of its areas. The bar's Map button opens it. */
 export function MapPanel() {
-  // Phones start with the map folded so the canvas stays clear.
-  const [open, setOpen] = useState(() => !isMobile() && window.innerWidth > 1180);
+  const open = useMapState((s) => s.open);
   const territories = useEditor((s) => s.board.territories);
   const list = useMemo(() => Object.values(territories).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })), [territories]);
+  if (!open) return null;
   return (
-    <div className={`map-panel ${open ? 'open' : ''}`}>
-      <button type="button" className="map-head" onClick={() => setOpen(!open)} title={open ? 'Hide map' : 'Show map'}>
+    <Card className="map-panel">
+      <button type="button" className="map-head" onClick={toggleMap} title="Hide map">
         <MapTrifold size={16} weight="duotone" aria-label="Map" />
-        <span className="map-label">Map</span>
-        <span className="muted small map-count">{list.length ? `${list.length} area${list.length === 1 ? '' : 's'}` : ''}</span>
-        <span className="map-caret">{open ? <CaretDown size={12} /> : <CaretUp size={12} />}</span>
+        <span>Map</span>
+        <Meta className="map-count">{list.length ? `${list.length} area${list.length === 1 ? '' : 's'}` : ''}</Meta>
+        <CaretDown size={12} />
       </button>
-      {open && (
-        <>
-          <Minimap />
-          <Legend list={list} />
-          <GroupingControls />
-        </>
-      )}
-    </div>
+      <Minimap />
+      <Legend list={list} />
+      <GroupingControls />
+    </Card>
   );
 }
 
@@ -172,7 +167,11 @@ function Minimap() {
 
 function Legend({ list }: { list: Territory[] }) {
   if (!list.length)
-    return <p className="muted small map-empty">Place items near each other or connect them with arrows, and they form colored areas here.</p>;
+    return (
+      <div className="map-empty">
+        <Hint>Place items near each other or connect them with arrows, and they form colored areas here.</Hint>
+      </div>
+    );
   return (
     <ul className="legend">
       {list.map((t) => (
@@ -196,10 +195,10 @@ function LegendRow({ t }: { t: Territory }) {
       onMouseEnter={() => mapState.setState({ hoverTerritoryId: t.id })}
       onMouseLeave={() => mapState.setState({ hoverTerritoryId: null })}
     >
-      <button type="button" className="swatch" style={{ background: t.color }} title="Change color" onClick={() => setPalette(!palette)} />
+      <button type="button" className="area-dot" style={{ background: t.color }} title="Change color" aria-label={`Change the color of ${t.name || 'this area'}`} onClick={() => setPalette(!palette)} />
       {editing ? (
-        <input
-          className="field legend-name"
+        <TextInput
+          aria-label="Area name"
           autoFocus
           defaultValue={t.name}
           onBlur={(e) => {
@@ -217,23 +216,20 @@ function LegendRow({ t }: { t: Territory }) {
           {t.name || 'Untitled'}
         </button>
       )}
-      {t.mode === 'manual' && <PushPin size={12} className="muted" aria-label="Manual group" />}
-      <span className="muted small">{t.memberIds.length}</span>
+      {t.mode === 'manual' && <PushPin size={12} className="legend-pin" aria-label="Manual group" />}
+      <Meta>{t.memberIds.length}</Meta>
       {palette && (
-        <div className="legend-palette">
-          {TERRITORY_COLORS.map((c) => (
-            <button
-              type="button"
-              key={c}
-              className={`swatch ${c === t.color ? 'on' : ''}`}
-              style={{ background: c }}
-              onClick={() => {
-                actions.updateTerritory(t.id, { color: c });
-                setPalette(false);
-              }}
-            />
-          ))}
-        </div>
+        <Card className="legend-palette">
+          <Swatches
+            label="Area color"
+            colors={TERRITORY_COLORS}
+            value={t.color}
+            onPick={(c) => {
+              actions.updateTerritory(t.id, { color: c });
+              setPalette(false);
+            }}
+          />
+        </Card>
       )}
     </li>
   );
@@ -246,27 +242,12 @@ function GroupingControls() {
   useEffect(() => setGap(grouping.gap), [grouping.gap]);
   return (
     <div className="grouping">
-      <div className="small switch-row">
-        <span>Auto-group nearby items</span>
-        <Toggle label="Auto-group nearby items" value={grouping.auto} onChange={(v) => actions.setGrouping({ auto: v })} />
-      </div>
+      <ToggleRow label="Auto-group nearby items" value={grouping.auto} onChange={(v) => actions.setGrouping({ auto: v })} />
       {grouping.auto && (
-        <label className="small grouping-gap" title="How close items must be to share an area">
-          Reach
-          <input
-            type="range"
-            style={{ '--fill': `${((gap - 40) / 560) * 100}%` } as React.CSSProperties}
-            min={40}
-            max={600}
-            step={20}
-            value={gap}
-            onChange={(e) => setGap(+e.target.value)}
-            onPointerUp={() => actions.setGrouping({ gap })}
-            onKeyUp={() => actions.setGrouping({ gap })}
-          />
-        </label>
+        <Row label="Reach" hint="How close items must be to share an area">
+          <Slider label="Reach" min={40} max={600} step={20} value={gap} onChange={setGap} onCommit={(v) => actions.setGrouping({ gap: v })} />
+        </Row>
       )}
     </div>
   );
 }
-

@@ -5,25 +5,27 @@ import { dismissToast, useToast } from '../store/toast';
 import { insertFiles } from '../canvas/insert';
 import { setAgentBridge, useBridge } from '../agent/host';
 import { openShortcuts } from '../store/uiState';
+import { Button, Card, Kbd, MenuItem, Toast as ToastCard } from './kit';
 
 /** Short confirmation at the bottom of the canvas, e.g. "Deleted 2 items · Undo". */
 export function Toast() {
   const toast = useToast();
   if (!toast) return null;
   return (
-    <div className="toast" role="status" key={toast.id}>
-      <span>{toast.text}</span>
-      {toast.action && (
-        <button
-          type="button"
-          onClick={() => {
-            toast.action!.run();
-            dismissToast();
-          }}
-        >
-          {toast.action.label}
-        </button>
-      )}
+    <div className="toast-slot" key={toast.id}>
+      <ToastCard
+        action={
+          toast.action && {
+            label: toast.action.label,
+            run: () => {
+              toast.action!.run();
+              dismissToast();
+            },
+          }
+        }
+      >
+        {toast.text}
+      </ToastCard>
     </div>
   );
 }
@@ -38,33 +40,17 @@ export function EmptyBoard() {
     <div className="empty-board">
       <h2>Start your story</h2>
       <p>Lay out images, connect them with arrows, and they group into areas you can read like a map.</p>
-      <div className="empty-actions">
-        <button type="button" className="empty-action" onClick={() => fileRef.current?.click()}>
-          <ImageSquare size={20} />
-          <span>Add images or video</span>
-          <kbd className="kbd">or drop</kbd>
-        </button>
-        <button type="button" className="empty-action" onClick={() => actions.setTool('text')}>
-          <TextT size={20} />
-          <span>Write a note</span>
-          <kbd className="kbd">T</kbd>
-        </button>
-        <button type="button" className="empty-action" onClick={() => actions.setTool('arrow')}>
-          <ArrowUpRight size={20} />
-          <span>Draw the flow</span>
-          <kbd className="kbd">A</kbd>
-        </button>
-        {!agentOn && (
-          <button type="button" className="empty-action" onClick={() => setAgentBridge(true)}>
-            <Robot size={20} />
-            <span>Connect an agent</span>
-            <kbd className="kbd">MCP</kbd>
-          </button>
-        )}
+      <Card className="empty-actions">
+        <MenuItem plain icon={<ImageSquare size={18} />} label="Add images or video" hint={<Kbd>or drop</Kbd>} onClick={() => fileRef.current?.click()} />
+        <MenuItem plain icon={<TextT size={18} />} label="Write a note" hint={<Kbd>T</Kbd>} onClick={() => actions.setTool('text')} />
+        <MenuItem plain icon={<ArrowUpRight size={18} />} label="Draw the flow" hint={<Kbd>A</Kbd>} onClick={() => actions.setTool('arrow')} />
+        {!agentOn && <MenuItem plain icon={<Robot size={18} />} label="Connect an agent" hint={<Kbd>MCP</Kbd>} onClick={() => setAgentBridge(true)} />}
+      </Card>
+      <div className="empty-help">
+        <Button variant="ghost" onClick={() => openShortcuts()}>
+          Keyboard shortcuts <Kbd>?</Kbd>
+        </Button>
       </div>
-      <button type="button" className="link-btn empty-help" onClick={() => openShortcuts()}>
-        Keyboard shortcuts <kbd className="kbd">?</kbd>
-      </button>
       <input
         ref={fileRef}
         type="file"

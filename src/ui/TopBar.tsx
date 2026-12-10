@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { BarSeparator, Button, IconButton, Kbd, MenuItem, MenuLabel, MenuSeparator, Popover, StatusDot, useDismiss } from './kit';
 import { actions, useEditor } from '../store/store';
 import {
   ArrowClockwise,
@@ -18,7 +19,6 @@ import {
 } from '@phosphor-icons/react';
 import { openCommandMenu, openShortcuts, toggleBoardPanel, toggleDrawer, toggleLibrary, useIsMobile, useShell, useUi } from '../store/uiState';
 import { exportBoard, importBoard } from './boardActions';
-import { MenuItem } from './Toolbar';
 import { setAgentBridge, useBridge } from '../agent/host';
 import { setThemePref, useTheme } from '../theme/theme';
 
@@ -35,15 +35,14 @@ export function TopBar({ saveStatus }: { saveStatus: 'saving' | 'saved' | 'error
 
   return (
     <header className="topbar">
-      <button
-        type="button"
-        className={`btn icon ${(mobile ? drawer === 'library' : libraryOpen) ? 'on-soft' : ''}`}
-        onClick={() => (mobile ? toggleDrawer('library') : toggleLibrary())}
+      <IconButton
+        label="Components and assets"
         title={mobile ? 'Components and assets' : 'Show or hide the library (⌘⇧L)'}
-        aria-label="Components and assets"
+        on={mobile ? drawer === 'library' : libraryOpen}
+        onClick={() => (mobile ? toggleDrawer('library') : toggleLibrary())}
       >
         <SidebarSimple size={16} />
-      </button>
+      </IconButton>
       <BoardMenu onRename={() => nameRef.current?.select()} />
       <input ref={nameRef} className="board-name" value={name} onChange={(e) => actions.renameBoard(e.target.value)} aria-label="Board name" />
       {!mobile && (
@@ -51,35 +50,33 @@ export function TopBar({ saveStatus }: { saveStatus: 'saving' | 'saved' | 'error
           {saveStatus === 'saving' ? 'Saving…' : saveStatus === 'error' ? 'Save failed' : saveStatus === 'saved' ? 'Saved' : ''}
         </span>
       )}
-      <span className="spacer" />
+      <span className="ui-spacer" />
       {!mobile && <AgentStatus />}
-      {!mobile && <span className="topbar-divider" />}
-      <button type="button" className="btn icon" disabled={!canUndo} onClick={actions.undo} title="Undo (⌘Z)" aria-label="Undo">
+      {!mobile && <BarSeparator />}
+      <IconButton label="Undo" title="Undo (⌘Z)" disabled={!canUndo} onClick={actions.undo}>
         <ArrowCounterClockwise size={16} />
-      </button>
-      <button type="button" className="btn icon" disabled={!canRedo} onClick={actions.redo} title="Redo (⌘⇧Z)" aria-label="Redo">
+      </IconButton>
+      <IconButton label="Redo" title="Redo (⌘⇧Z)" disabled={!canRedo} onClick={actions.redo}>
         <ArrowClockwise size={16} />
-      </button>
+      </IconButton>
       {mobile ? (
-        <button type="button" className="btn icon" onClick={() => openCommandMenu()} title="Search" aria-label="Search">
+        <IconButton label="Search" onClick={() => openCommandMenu()}>
           <MagnifyingGlass size={16} />
-        </button>
+        </IconButton>
       ) : (
-        <button type="button" className="btn ghost search-btn" onClick={() => openCommandMenu()} title="Command menu">
-          <MagnifyingGlass size={15} />
+        <Button variant="ghost" icon={<MagnifyingGlass size={15} />} onClick={() => openCommandMenu()} title="Command menu">
           Search
-          <kbd className="kbd">⌘K</kbd>
-        </button>
+          <Kbd>⌘K</Kbd>
+        </Button>
       )}
-      <button
-        type="button"
-        className={`btn icon ${(mobile ? drawer === 'inspector' : boardPanel) ? 'on-soft' : ''} ${mobile && hasSelection ? 'dot' : ''}`}
+      <IconButton
+        label={mobile ? 'Properties' : 'Board details'}
+        on={mobile ? drawer === 'inspector' : boardPanel}
+        dot={mobile && hasSelection}
         onClick={() => (mobile ? toggleDrawer('inspector') : toggleBoardPanel())}
-        title={mobile ? 'Properties' : 'Board details'}
-        aria-label={mobile ? 'Properties' : 'Board details'}
       >
         <SlidersHorizontal size={16} />
-      </button>
+      </IconButton>
     </header>
   );
 }
@@ -90,40 +87,30 @@ function BoardMenu({ onRename }: { onRename: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const pref = useTheme((s) => s.pref);
   const agentOn = useBridge((s) => s.enabled);
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    window.addEventListener('pointerdown', onDown, true);
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('pointerdown', onDown, true);
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
+  useDismiss(ref, open, () => setOpen(false));
   const pick = (fn: () => void) => () => {
     setOpen(false);
     fn();
   };
   return (
     <div className="board-menu" ref={ref}>
-      <button type="button" className={`board-menu-btn ${open ? 'open' : ''}`} onClick={() => setOpen(!open)} aria-label="Board menu" aria-expanded={open}>
+      <IconButton label="Board menu" on={open} aria-expanded={open} onClick={() => setOpen(!open)}>
         <Compass size={18} weight="fill" className="brand-mark" />
-      </button>
+      </IconButton>
       {open && (
-        <div className="popup down" role="menu">
+        <Popover side="down" align="start" role="menu">
           <MenuItem icon={<PencilSimple size={16} />} label="Rename" onClick={pick(onRename)} />
           <MenuItem icon={<DownloadSimple size={16} />} label="Export board" hint="⌘E" onClick={pick(() => void exportBoard())} />
           <MenuItem icon={<UploadSimple size={16} />} label="Import board…" onClick={pick(importBoard)} />
-          <div className="menu-sep" />
-          <div className="menu-label">Theme</div>
+          <MenuSeparator />
+          <MenuLabel>Theme</MenuLabel>
           <MenuItem icon={<Moon size={16} />} label="Night" checked={pref === 'night'} onClick={pick(() => setThemePref('night'))} />
           <MenuItem icon={<Sun size={16} />} label="Day" checked={pref === 'day'} onClick={pick(() => setThemePref('day'))} />
           <MenuItem icon={<Monitor size={16} />} label="Match system" checked={pref === 'system'} onClick={pick(() => setThemePref('system'))} />
-          <div className="menu-sep" />
+          <MenuSeparator />
           <MenuItem icon={<Robot size={16} />} label={agentOn ? 'Disconnect agent' : 'Connect agent'} onClick={pick(() => setAgentBridge(!agentOn))} />
           <MenuItem icon={<Keyboard size={16} />} label="Keyboard shortcuts" hint="?" onClick={pick(() => openShortcuts())} />
-        </div>
+        </Popover>
       )}
     </div>
   );
@@ -143,27 +130,25 @@ function AgentStatus() {
   }, [lastCall]);
   if (!enabled)
     return (
-      <button
-        type="button"
-        className="btn ghost agent-toggle"
+      <Button
+        variant="ghost"
+        icon={<StatusDot />}
         title="Let an AI agent on this computer read and edit the board through the local MCP server (see docs/agents.md). Your browser may ask to allow access to local devices."
         onClick={() => setAgentBridge(true)}
       >
-        <span className="status-dot" />
         Connect agent
-      </button>
+      </Button>
     );
   if (status !== 'connected' && localStorage.getItem('ics.agentBridge') !== 'on') return null;
   if (status !== 'connected')
     return (
-      <button type="button" className="btn ghost agent-toggle" title="Looking for a local MCP server. Click to stop." onClick={() => setAgentBridge(false)}>
-        <span className="status-dot warn" />
+      <Button variant="ghost" icon={<StatusDot tone="warn" />} title="Looking for a local MCP server. Click to stop." onClick={() => setAgentBridge(false)}>
         Waiting for agent…
-      </button>
+      </Button>
     );
   return (
     <span className={`agent-status ${busy ? 'busy' : ''}`} title="An agent can read and edit this board through MCP. Undo reverts its changes.">
-      <span className="status-dot ok" />
+      <StatusDot tone="ok" />
       Agent connected
     </span>
   );

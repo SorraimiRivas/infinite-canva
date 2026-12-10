@@ -101,10 +101,12 @@ export interface LinkItem extends BaseItem {
   radius: number;
 }
 
-/** Prebuilt rectangle / ellipse. */
+export type ShapeKind = 'rect' | 'ellipse' | 'triangle' | 'diamond';
+
+/** Basic shape, drawn by dragging with the shape tool. */
 export interface ShapeItem extends BaseItem {
   type: 'shape';
-  shape: 'rect' | 'ellipse';
+  shape: ShapeKind;
   /** 'transparent' for no fill. */
   fill: string;
   stroke: string;
@@ -138,6 +140,8 @@ export interface ArrowItem extends BaseItem {
   dash: 'solid' | 'dashed' | 'dotted';
   startHead: 'none' | 'arrow' | 'dot';
   endHead: 'none' | 'arrow' | 'dot';
+  /** Size step the arrow was made at (see canvas/scale.ts); scales the head, dashes and label. Absent = 1. */
+  scale?: number;
   /** Label drawn on the arrow, e.g. "then", "transitions to". */
   label: string;
   /**

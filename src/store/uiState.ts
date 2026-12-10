@@ -33,18 +33,25 @@ type Shell = {
   focusMode: boolean;
   commandMenu: boolean;
   shortcuts: boolean;
+  /** Side panel widths in px; the user drags the panel edges to change them. */
+  libraryW: number;
+  inspectorW: number;
 };
 const SHELL_KEY = 'ics.shell';
-function readShell(): Pick<Shell, 'libraryOpen'> {
+export const PANEL_W = { min: 220, max: 520, initial: 256 };
+export const clampPanelW = (w: unknown) => (typeof w === 'number' && Number.isFinite(w) ? Math.round(Math.min(PANEL_W.max, Math.max(PANEL_W.min, w))) : PANEL_W.initial);
+function readShell(): Pick<Shell, 'libraryOpen' | 'libraryW' | 'inspectorW'> {
   try {
     const v = JSON.parse(localStorage.getItem(SHELL_KEY) || '{}');
-    return { libraryOpen: v.libraryOpen !== false };
+    return { libraryOpen: v.libraryOpen !== false, libraryW: clampPanelW(v.libraryW), inspectorW: clampPanelW(v.inspectorW) };
   } catch {
-    return { libraryOpen: true };
+    return { libraryOpen: true, libraryW: PANEL_W.initial, inspectorW: PANEL_W.initial };
   }
 }
 export const shellState = createStore<Shell>(() => ({ ...readShell(), boardPanel: false, focusMode: false, commandMenu: false, shortcuts: false }));
-shellState.subscribe((s) => localStorage.setItem(SHELL_KEY, JSON.stringify({ libraryOpen: s.libraryOpen })));
+shellState.subscribe((s) => localStorage.setItem(SHELL_KEY, JSON.stringify({ libraryOpen: s.libraryOpen, libraryW: s.libraryW, inspectorW: s.inspectorW })));
+export const setPanelWidth = (panel: 'library' | 'inspector', w: number) =>
+  shellState.setState(panel === 'library' ? { libraryW: clampPanelW(w) } : { inspectorW: clampPanelW(w) });
 export const useShell = <T>(sel: (s: Shell) => T) => useStore(shellState, sel);
 export const toggleLibrary = () => shellState.setState((s) => ({ libraryOpen: !s.libraryOpen, focusMode: false }));
 export const toggleBoardPanel = () => shellState.setState((s) => ({ boardPanel: !s.boardPanel, focusMode: false }));

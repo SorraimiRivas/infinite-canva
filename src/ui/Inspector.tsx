@@ -1,5 +1,5 @@
 import { openShortcuts, toggleBoardPanel } from '../store/uiState';
-import type { ArrowItem, Item, PathItem, Source } from '../model/types';
+import type { ArrowItem, Item, PathItem, ShapeKind, Source } from '../model/types';
 import { arrowFromEnds, autoHandles, pathFromWorld, pathNodesWorld, resamplePathNodes } from '../model/curves';
 import { addArrowPoint, clearArrowPoints, deleteArrowPoint, deleteNode, editPath, setLineEdit, setNodeKind, useLineEdit } from '../canvas/tools';
 import { arrowEnds, createSource, domainOf, guessSourceKind, newId, normalizeUrl } from '../model/factory';
@@ -8,6 +8,10 @@ import { actions, editor, useEditor } from '../store/store';
 import { canvasApi } from '../canvas/CanvasView';
 import {
   ArrowClockwise,
+  Circle,
+  Diamond,
+  Square,
+  Triangle,
   ArrowRight,
   BezierCurve,
   CircleHalf,
@@ -54,6 +58,8 @@ import {
   LinkButton,
   NumberField,
   PaddingGlyph,
+  Panel,
+  PanelHeader,
   RadiusGlyph,
   Row,
   Section,
@@ -85,14 +91,7 @@ function CloseButton({ board }: { board?: boolean }) {
   );
 }
 
-function Badge({ icon: I, children }: { icon: Icon; children: React.ReactNode }) {
-  return (
-    <span className="type-badge">
-      <I size={16} />
-      {children}
-    </span>
-  );
-}
+const SHAPE_LABEL: Record<ShapeKind, string> = { rect: 'Rectangle', ellipse: 'Ellipse', triangle: 'Triangle', diamond: 'Diamond' };
 
 const TYPE_LABEL: Record<Item['type'], string> = {
   image: 'Image',
@@ -119,7 +118,7 @@ export function Inspector() {
 
 function itemLabel(item: Item) {
   if (item.type === 'arrow') return item.startHead === 'none' && item.endHead === 'none' ? 'Line' : 'Arrow';
-  if (item.type === 'shape') return item.shape === 'ellipse' ? 'Ellipse' : 'Rectangle';
+  if (item.type === 'shape') return SHAPE_LABEL[item.shape];
   return TYPE_LABEL[item.type];
 }
 
@@ -128,12 +127,12 @@ function set(item: Item, field: string, patch: Partial<Item>) {
 }
 
 function ItemPanel({ item }: { item: Item }) {
+  const TypeIcon = TYPE_ICON[item.type];
   return (
-    <aside className="inspector">
-      <header>
-        <Badge icon={TYPE_ICON[item.type]}>{itemLabel(item)}</Badge>
+    <Panel className="inspector">
+      <PanelHeader icon={<TypeIcon size={16} />} title={itemLabel(item)}>
         <CloseButton />
-      </header>
+      </PanelHeader>
 
       <ContentSection item={item} />
       <LayoutSection item={item} />
@@ -145,7 +144,7 @@ function ItemPanel({ item }: { item: Item }) {
       <StorySection item={item} />
       <TerritorySection items={[item]} />
       <ArrangeSection ids={[item.id]} locked={item.locked} />
-    </aside>
+    </Panel>
   );
 }
 
@@ -290,8 +289,10 @@ function LayoutSection({ item }: { item: Item }) {
         <Segmented
           value={item.shape}
           options={[
-            { value: 'rect', label: 'Rectangle' },
-            { value: 'ellipse', label: 'Ellipse' },
+            { value: 'rect', label: 'Rectangle', icon: <Square size={16} /> },
+            { value: 'ellipse', label: 'Ellipse', icon: <Circle size={16} /> },
+            { value: 'triangle', label: 'Triangle', icon: <Triangle size={16} /> },
+            { value: 'diamond', label: 'Diamond', icon: <Diamond size={16} /> },
           ]}
           onChange={(shape) => set(item, 'shape', { shape })}
         />
@@ -334,7 +335,27 @@ function LayoutSection({ item }: { item: Item }) {
           />
         )}
       </FieldGrid>
+      {(item.type === 'image' || item.type === 'gif' || item.type === 'video') && <ActualSizeButton item={item} />}
     </Section>
+  );
+}
+
+/** Sets a picture back to its own pixel size (1 pixel = 1 board unit), keeping its centre. */
+function ActualSizeButton({ item }: { item: Extract<Item, { assetId: string }> }) {
+  const meta = useEditor((s) => s.board.assets[item.assetId]);
+  if (!meta?.width || !meta.height) return null;
+  const { width: w, height: h } = meta;
+  const already = Math.abs(item.w - w) < 1 && Math.abs(item.h - h) < 1;
+  return (
+    <Button
+      block
+      disabled={already}
+      title="Show the picture at its own pixel size, the sharpest it can be at 100% zoom"
+      onClick={() => actions.updateItems([item.id], { x: item.x + (item.w - w) / 2, y: item.y + (item.h - h) / 2, w, h })}
+    >
+      <ArrowsOut size={14} />
+      Original size ({w} × {h})
+    </Button>
   );
 }
 
@@ -348,8 +369,8 @@ function TypographySection({ item }: { item: Item }) {
             prefix={<TextAa size={12} />}
             label="Font size"
             value={item.fontSize}
-            min={4}
-            max={400}
+            min={0.5}
+            max={4000}
             onChange={(fontSize) => set(item, 'fontSize', { fontSize, h: measureTextHeight({ ...item, fontSize }) })}
           />
           <Segmented
@@ -849,16 +870,17 @@ function MultiPanel({ items }: { items: Item[] }) {
   const opacity = items.every((i) => i.opacity === items[0].opacity) ? items[0].opacity : 1;
   const allLocked = items.every((i) => i.locked);
   return (
-    <aside className="inspector">
-      <header>
-        <Badge icon={Stack}>{items.length} selected</Badge>
+    <Panel className="inspector">
+      <PanelHeader icon={<Stack size={16} />} title={`${items.length} selected`}>
         <CloseButton />
-      </header>
-      <p className="ui-hint ui-pad">
-        {Object.entries(counts)
-          .map(([k, n]) => `${n} ${k.toLowerCase()}${n > 1 ? 's' : ''}`)
-          .join(', ')}
-      </p>
+      </PanelHeader>
+      <div className="ui-pad">
+        <Hint>
+          {Object.entries(counts)
+            .map(([k, n]) => `${n} ${k.toLowerCase()}${n > 1 ? 's' : ''}`)
+            .join(', ')}
+        </Hint>
+      </div>
       <Section title="Common">
         <Row label="Opacity">
           <NumberField
@@ -884,7 +906,7 @@ function MultiPanel({ items }: { items: Item[] }) {
       </Section>
       <TerritorySection items={items} />
       <ArrangeSection ids={ids} locked={allLocked} />
-    </aside>
+    </Panel>
   );
 }
 
@@ -892,11 +914,10 @@ function BoardPanel() {
   const board = useEditor((s) => s.board);
   const n = board.order.length;
   return (
-    <aside className="inspector">
-      <header>
-        <Badge icon={MapTrifold}>Board</Badge>
+    <Panel className="inspector">
+      <PanelHeader icon={<MapTrifold size={16} />} title="Board">
         <CloseButton board />
-      </header>
+      </PanelHeader>
       <Section title="Board">
         <Row label="Name">
           <TextInput value={board.name} onChange={(e) => actions.renameBoard(e.target.value)} />
@@ -915,6 +936,6 @@ function BoardPanel() {
           Keyboard shortcuts
         </Button>
       </Section>
-    </aside>
+    </Panel>
   );
 }

@@ -84,7 +84,7 @@ describe('settings sidebar', () => {
 
 /** Fit the board, then click the middle of an item's frame. */
 async function selectByFrame(page: Page, [x, y, w, h]: number[]) {
-  const canvas = page.locator('canvas').first();
+  const canvas = page.locator('.canvas-host canvas').first();
   await canvas.click({ position: { x: 4, y: 300 } });
   await page.keyboard.press('Shift+1');
   await page.waitForTimeout(1200);

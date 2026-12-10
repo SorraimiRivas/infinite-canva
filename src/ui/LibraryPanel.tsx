@@ -1,61 +1,27 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import {
-  ArrowRight,
-  Circle,
   Images,
-  LineSegment,
-  MagnifyingGlass,
   Plus,
   Robot,
-  Square,
   Trash,
   UploadSimple,
-  type Icon,
 } from '@phosphor-icons/react';
 import type { AssetMeta, Board, Id } from '../model/types';
 import { actions, useEditor } from '../store/store';
 import { assetUrl } from '../canvas/media';
 import { canvasApi } from '../canvas/CanvasView';
-import { addToLibrary, assetDragType, componentDragType, placeAsset, placeComponent, type ComponentId } from '../canvas/insert';
-
-const COMPONENTS: { id: ComponentId; label: string; icon: Icon }[] = [
-  { id: 'arrow', label: 'Arrow', icon: ArrowRight },
-  { id: 'line', label: 'Line', icon: LineSegment },
-  { id: 'rect', label: 'Rectangle', icon: Square },
-  { id: 'ellipse', label: 'Circle', icon: Circle },
-];
+import { addToLibrary, assetDragType, placeAsset } from '../canvas/insert';
+import { Badge, Count, EmptyState, Hint, IconButton, Panel, Row, SearchField, Section, Select } from './kit';
 
 type GroupBy = 'status' | 'territory' | 'type' | 'source';
 const GROUP_LABEL: Record<GroupBy, string> = { status: 'Status', territory: 'Area', type: 'Type', source: 'Source' };
 
-/** Left panel: prebuilt components and the board's asset library. */
+/** Left panel: the board's asset library. */
 export function LibraryPanel() {
   return (
-    <aside className="library">
-      <section className="lib-section">
-        <h3>Components</h3>
-        <div className="component-row">
-          {COMPONENTS.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              className="component"
-              draggable
-              title={`${c.label}: click to add, or drag onto the canvas`}
-              aria-label={c.label}
-              onDragStart={(e) => {
-                e.dataTransfer.setData(componentDragType, c.id);
-                e.dataTransfer.effectAllowed = 'copy';
-              }}
-              onClick={() => placeComponent(c.id)}
-            >
-              <c.icon size={18} weight="regular" />
-            </button>
-          ))}
-        </div>
-      </section>
+    <Panel className="library">
       <AssetsSection />
-    </aside>
+    </Panel>
   );
 }
 
@@ -90,8 +56,8 @@ function AssetsSection() {
   };
 
   return (
-    <section
-      className={`lib-section grow ${dropping ? 'dropping' : ''}`}
+    <div
+      className={`library-drop ${dropping ? 'dropping' : ''}`}
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes('Files')) {
           e.preventDefault();
@@ -101,13 +67,15 @@ function AssetsSection() {
       onDragLeave={() => setDropping(false)}
       onDrop={onDrop}
     >
-      <div className="lib-head">
-        <h3>
-          Assets <span className="count">{Object.keys(board.assets).length}</span>
-        </h3>
-        <button type="button" className="icon-btn sm" title="Add files to the library without placing them" aria-label="Add to library" onClick={() => fileRef.current?.click()}>
-          <UploadSimple size={16} />
-        </button>
+      <Section
+        title="Assets"
+        count={Object.keys(board.assets).length}
+        action={
+          <IconButton label="Add to library" title="Add files to the library without placing them" onClick={() => fileRef.current?.click()}>
+            <UploadSimple size={16} />
+          </IconButton>
+        }
+      >
         <input
           ref={fileRef}
           type="file"
@@ -119,45 +87,40 @@ function AssetsSection() {
             e.target.value = '';
           }}
         />
-      </div>
-      <label className="search">
-        <MagnifyingGlass size={14} />
-        <input placeholder="Search name or tag" value={query} onChange={(e) => setQuery(e.target.value)} />
-      </label>
-      <div className="group-by">
-        <span className="muted small">Group by</span>
-        <select value={groupBy} onChange={(e) => setGroupBy(e.target.value as GroupBy)}>
-          {(Object.keys(GROUP_LABEL) as GroupBy[]).map((g) => (
-            <option key={g} value={g}>
-              {GROUP_LABEL[g]}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      {!assets.length && (
-        <div className="lib-empty">
-          <Images size={28} weight="duotone" />
-          <p>{query ? 'No assets match.' : 'Files you drop on the board, upload here, or an agent gathers for you show up here.'}</p>
-        </div>
-      )}
-
-      {groups.map((g) => (
-        <div key={g.key} className="asset-group">
-          <div className="asset-group-head">
-            {g.color && <span className="dot" style={{ background: g.color }} />}
-            <span>{g.label}</span>
-            <span className="count">{g.assets.length}</span>
-          </div>
-          {g.note && <p className="muted small">{g.note}</p>}
-          <div className="asset-grid">
-            {g.assets.map((a) => (
-              <AssetTile key={a.id} asset={a} uses={usage.get(a.id)?.length ?? 0} selected={selectedAssets.has(a.id)} usage={usage.get(a.id) ?? []} />
+        <SearchField placeholder="Search name or tag" aria-label="Search assets" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <Row label="Group by">
+          <Select aria-label="Group by" value={groupBy} onChange={(e) => setGroupBy(e.target.value as GroupBy)}>
+            {(Object.keys(GROUP_LABEL) as GroupBy[]).map((g) => (
+              <option key={g} value={g}>
+                {GROUP_LABEL[g]}
+              </option>
             ))}
+          </Select>
+        </Row>
+
+        {!assets.length && (
+          <EmptyState icon={<Images size={28} weight="duotone" />}>
+            {query ? 'No assets match.' : 'Files you drop on the board, upload here, or an agent gathers for you show up here.'}
+          </EmptyState>
+        )}
+
+        {groups.map((g) => (
+          <div key={g.key} className="asset-group">
+            <div className="asset-group-head">
+              {g.color && <span className="area-dot" style={{ background: g.color }} />}
+              <span>{g.label}</span>
+              <Count>{g.assets.length}</Count>
+            </div>
+            {g.note && <Hint>{g.note}</Hint>}
+            <div className="asset-grid">
+              {g.assets.map((a) => (
+                <AssetTile key={a.id} asset={a} uses={usage.get(a.id)?.length ?? 0} selected={selectedAssets.has(a.id)} usage={usage.get(a.id) ?? []} />
+              ))}
+            </div>
           </div>
-        </div>
-      ))}
-    </section>
+        ))}
+      </Section>
+    </div>
   );
 }
 
@@ -191,11 +154,11 @@ function AssetTile({ asset, uses, selected, usage }: { asset: AssetMeta; uses: n
       </div>
       <div className="asset-badges">
         {asset.addedBy === 'agent' && (
-          <span className="badge ai" title="Gathered by an AI agent">
+          <Badge tone="accent" title="Gathered by an AI agent">
             <Robot size={11} weight="bold" /> AI
-          </span>
+          </Badge>
         )}
-        {placed ? <span className="badge">×{uses}</span> : <span className="badge dim">not placed</span>}
+        {placed ? <Badge>×{uses}</Badge> : <Badge tone="dim">not placed</Badge>}
       </div>
       <div className="asset-actions">
         <button

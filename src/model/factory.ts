@@ -136,7 +136,7 @@ export function normalizeUrl(raw: string): string | null {
   }
 }
 
-export function createShape(frame: Frame, shape: ShapeItem['shape']): ShapeItem {
+export function createShape(frame: Frame, shape: ShapeItem['shape'], style: Partial<Pick<ShapeItem, 'fill' | 'stroke' | 'strokeWidth'>> = {}): ShapeItem {
   return {
     ...base(frame),
     type: 'shape',
@@ -145,7 +145,31 @@ export function createShape(frame: Frame, shape: ShapeItem['shape']): ShapeItem 
     stroke: '#3a6ee8',
     strokeWidth: 2,
     radius: shape === 'rect' ? 8 : 0,
+    ...style,
   };
+}
+
+/** Outline of a polygon shape in item-local coordinates; null for rect and ellipse. */
+export function shapePolygon(shape: ShapeItem['shape'], w: number, h: number): { x: number; y: number }[] | null {
+  if (shape === 'triangle') return [{ x: w / 2, y: 0 }, { x: w, y: h }, { x: 0, y: h }];
+  if (shape === 'diamond') return [{ x: w / 2, y: 0 }, { x: w, y: h / 2 }, { x: w / 2, y: h }, { x: 0, y: h / 2 }];
+  return null;
+}
+
+/**
+ * Frame for a shape dragged from `anchor` to `p`. Shift keeps equal sides,
+ * Alt grows it out from the anchor as its centre, like other design tools.
+ */
+export function dragFrame(anchor: { x: number; y: number }, p: { x: number; y: number }, opts: { square?: boolean; fromCenter?: boolean } = {}): Frame {
+  let dx = p.x - anchor.x;
+  let dy = p.y - anchor.y;
+  if (opts.square) {
+    const s = Math.max(Math.abs(dx), Math.abs(dy));
+    dx = Math.sign(dx || 1) * s;
+    dy = Math.sign(dy || 1) * s;
+  }
+  if (opts.fromCenter) return { x: anchor.x - Math.abs(dx), y: anchor.y - Math.abs(dy), w: Math.abs(dx) * 2, h: Math.abs(dy) * 2 };
+  return { x: Math.min(anchor.x, anchor.x + dx), y: Math.min(anchor.y, anchor.y + dy), w: Math.abs(dx), h: Math.abs(dy) };
 }
 
 /** Arrow or line from a to b (world coordinates). */

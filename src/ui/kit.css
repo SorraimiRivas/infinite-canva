@@ -1,7 +1,7 @@
 /*
  * UI kit (see kit.tsx). Every rule is scoped to a `ui-` class and built only
- * from design tokens, so these components look the same in every panel and
- * nothing older in styles.css can leak into them.
+ * from design tokens, so a component looks the same wherever it is used.
+ * Where a component sits on the page is decided by styles.css, never here.
  */
 
 /* ───────── Layout ───────── */
@@ -20,6 +20,9 @@
   margin-bottom: var(--space-2);
 }
 .ui-section-head h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   margin: 0;
   font-size: 11px;
   font-weight: 600;
@@ -422,6 +425,7 @@
   color: var(--ink-muted);
 }
 .ui-button.ghost:hover:not(:disabled) {
+  border-color: transparent;
   color: var(--ink);
 }
 .ui-button.danger {
@@ -458,9 +462,32 @@
 .ui-icon-button.danger:hover {
   color: var(--danger);
 }
+.ui-icon-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+  background: transparent;
+  color: var(--ink-muted);
+}
+.ui-icon-button.dot {
+  position: relative;
+}
+.ui-icon-button.dot::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
 
 .ui-button:focus-visible,
 .ui-icon-button:focus-visible,
+.ui-bar-button:focus-visible,
+.ui-menu-item:focus-visible,
+.ui-swatch-button:focus-visible,
+.ui-tile:focus-visible,
 .ui-segmented button:focus-visible,
 .ui-switch:focus-visible,
 .ui-affix-button:focus-visible {
@@ -469,7 +496,8 @@
 }
 
 /* ───────── Small layout helpers ───────── */
-.ui-section-meta {
+.ui-section-meta,
+.ui-meta {
   font-size: 11px;
   color: var(--ink-faint);
 }
@@ -512,4 +540,601 @@ a.ui-icon-button {
 .ui-button > span,
 .ui-button {
   white-space: nowrap;
+}
+
+/* Panel resize handle: a thin strip on the panel's inner edge. */
+.ui-resizer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 9px;
+  z-index: 8;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+.ui-resizer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 4px;
+  width: 1px;
+  background: transparent;
+  transition: background var(--dur-fast), box-shadow var(--dur-fast);
+}
+.ui-resizer:hover::after,
+.ui-resizer.dragging::after,
+.ui-resizer:focus-visible::after {
+  background: var(--accent);
+  box-shadow: 0 0 0 0.5px var(--accent);
+}
+
+/* ───────── More inputs: switch row, select, slider, search ───────── */
+.ui-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 20px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink);
+}
+.ui-select {
+  appearance: none;
+  padding-right: 26px;
+  cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256' fill='%238A8D95'%3E%3Cpath d='M184.49 167.51a12 12 0 0 1 0 17l-48 48a12 12 0 0 1-17 0l-48-48a12 12 0 0 1 17-17L128 207l39.51-39.52a12 12 0 0 1 16.98.03Zm-96-79L128 49l39.51 39.52a12 12 0 0 0 17-17l-48-48a12 12 0 0 0-17 0l-48 48a12 12 0 0 0 17 17Z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  background-size: 12px;
+}
+.ui-select option {
+  background: var(--surface-raised);
+  color: var(--ink);
+}
+.ui-search {
+  gap: 6px;
+  color: var(--ink-faint);
+  cursor: text;
+}
+.ui-search svg {
+  flex: none;
+}
+.ui-search input {
+  color: var(--ink);
+}
+.ui-slider {
+  --fill: 50%;
+  appearance: none;
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  height: 16px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.ui-slider::-webkit-slider-runnable-track {
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--accent) var(--fill), var(--line-strong) var(--fill));
+}
+.ui-slider::-moz-range-track {
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--accent) var(--fill), var(--line-strong) var(--fill));
+}
+.ui-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -5px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
+}
+.ui-slider::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ink);
+}
+.ui-slider:focus-visible {
+  outline: none;
+}
+.ui-slider:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px var(--accent-soft), 0 0 0 1.5px var(--accent);
+}
+
+/* ───────── Colour choices and picture tiles ───────── */
+.ui-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ui-swatch-button {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-xs);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 18%, transparent);
+  cursor: pointer;
+}
+.ui-swatch-button.none {
+  background: linear-gradient(135deg, transparent 44%, var(--danger) 44%, var(--danger) 56%, transparent 56%), var(--surface);
+}
+.ui-swatch-button.on {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+.ui-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.ui-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 6px 2px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.ui-tile:hover {
+  background: var(--surface-hover);
+}
+.ui-tile.on {
+  border-color: var(--accent);
+  background: var(--surface-hover);
+}
+.ui-tile-label {
+  font-size: 10px;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+.ui-weight-mark {
+  display: inline-block;
+  flex: none;
+  width: 14px;
+  border-radius: 4px;
+  background: currentColor;
+}
+
+/* ───────── Small text: key hints, counts, badges, status ───────── */
+.ui-kbd {
+  padding: 0 5px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xs);
+  color: var(--ink-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 16px;
+}
+.ui-count {
+  padding: 0 6px;
+  border-radius: var(--radius-full);
+  background: var(--surface-hover);
+  color: var(--ink-muted);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.ui-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 5px;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--surface-raised) 92%, transparent);
+  color: var(--ink);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 14px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.1);
+}
+.ui-badge.dim {
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+.ui-badge.accent {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.ui-status-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ink-faint);
+}
+.ui-status-dot.warn {
+  background: var(--warning);
+}
+.ui-status-dot.ok {
+  background: var(--success);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--success) 22%, transparent);
+}
+.ui-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: var(--space-6) var(--space-2);
+  color: var(--ink-muted);
+  text-align: center;
+}
+.ui-empty p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 17px;
+}
+
+/* ───────── Bars: the dock and the view bar ───────── */
+.ui-bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-pop);
+}
+.ui-bar-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--tool-h);
+  height: var(--tool-h);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-muted);
+  font: inherit;
+  cursor: pointer;
+  transition: background var(--dur-fast), color var(--dur-fast);
+}
+.ui-bar-button:hover,
+.ui-bar-button.open {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+.ui-bar-button.on {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.ui-bar-button.text {
+  width: auto;
+  min-width: 56px;
+  padding: 0 6px;
+  color: var(--ink);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.ui-bar-sep {
+  flex: none;
+  width: 1px;
+  height: 20px;
+  margin: 0 4px;
+  background: var(--line);
+}
+.ui-bar-group {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+/* The options caret sits in the tool's corner and shows on hover or when the tool is chosen. */
+.ui-bar-caret {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  display: grid;
+  place-items: center;
+  width: 12px;
+  height: 12px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--ink);
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity var(--dur-fast);
+}
+.ui-bar-group:hover .ui-bar-caret,
+.ui-bar-caret.open,
+.ui-bar-caret:focus-visible,
+.ui-bar-group:has(.ui-bar-button.on) .ui-bar-caret {
+  opacity: 1;
+}
+.ui-bar-group:has(.ui-bar-button.on) .ui-bar-caret {
+  color: var(--on-accent);
+}
+.ui-bar-caret:hover {
+  background: color-mix(in srgb, var(--ink) 14%, transparent);
+}
+.ui-bar-caret.open svg {
+  transform: rotate(180deg);
+}
+/* A bar with an open popover rises above other floating cards. */
+.ui-bar:has(.ui-popover) {
+  z-index: 7;
+}
+
+/* ───────── Popovers and menus ───────── */
+.ui-popover {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 220px;
+  padding: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  color: var(--ink);
+  box-shadow: var(--shadow-pop);
+  animation: ui-pop-in var(--dur-pop) var(--ease-out);
+}
+.ui-popover.wide {
+  min-width: 280px;
+}
+.ui-popover.up {
+  bottom: calc(100% + 10px);
+}
+.ui-popover.down {
+  top: calc(100% + 6px);
+}
+.ui-popover.center {
+  left: 50%;
+  transform: translateX(-50%);
+}
+.ui-popover.start {
+  left: 0;
+}
+.ui-popover.end {
+  right: 0;
+}
+@keyframes ui-pop-in {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}
+.ui-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ui-menu-item:hover,
+.ui-menu-item.active {
+  background: var(--surface-hover);
+}
+.ui-menu-check {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 14px;
+  color: var(--accent);
+}
+.ui-menu-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  color: var(--ink-muted);
+}
+.ui-menu-item:hover .ui-menu-icon,
+.ui-menu-item.active .ui-menu-icon {
+  color: var(--ink);
+}
+.ui-menu-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-menu-hint {
+  flex: none;
+  color: var(--ink-faint);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.ui-menu-sep {
+  height: 1px;
+  margin: 4px 2px;
+  background: var(--line);
+}
+.ui-menu-label {
+  padding: 6px 8px 2px;
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.ui-menu-group {
+  display: flex;
+  flex-direction: column;
+}
+.ui-menu-control {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 4px 8px 6px;
+}
+.ui-menu-note {
+  margin: 4px 8px;
+  color: var(--ink-muted);
+  font-size: 11px;
+  line-height: 16px;
+}
+.ui-menu-note.danger {
+  color: var(--danger);
+}
+.ui-menu-tips {
+  margin: 4px 8px 6px;
+  padding-left: 14px;
+  color: var(--ink-muted);
+  font-size: 11px;
+  line-height: 18px;
+}
+.ui-menu-tips b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* ───────── Cards, dialogs, toasts ───────── */
+.ui-card {
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-float);
+}
+.ui-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 16vh;
+  background: color-mix(in srgb, var(--ground) 45%, transparent);
+  animation: ui-fade var(--dur-pop) var(--ease-out);
+}
+@keyframes ui-fade {
+  from {
+    opacity: 0;
+  }
+}
+.ui-dialog {
+  width: min(560px, calc(100vw - 24px));
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-pop);
+  animation: ui-pop-in var(--dur-pop) var(--ease-out);
+}
+.ui-dialog.wide {
+  width: min(720px, calc(100vw - 24px));
+}
+.ui-dialog-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 8px 0 16px;
+  border-bottom: 1px solid var(--line);
+  font-weight: 600;
+}
+.ui-toast {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 36px;
+  padding: 0 6px 0 14px;
+  border-radius: var(--radius-md);
+  background: var(--ink);
+  color: var(--ground);
+  font-weight: 500;
+  box-shadow: var(--shadow-pop);
+}
+.ui-toast button {
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--ground) 14%, transparent);
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ui-toast button:hover {
+  background: color-mix(in srgb, var(--ground) 24%, transparent);
+}
+
+/* ───────── Side panels ───────── */
+.ui-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  background: var(--surface);
+}
+.ui-panel > * {
+  flex: none;
+}
+.ui-panel-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 40px;
+  padding: 0 8px 0 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+.ui-panel-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.ui-panel-title svg {
+  flex: none;
+  color: var(--ink-muted);
+}
+
+/* ───────── Touch: bigger targets, no hover-only or keyboard-only affordances ───────── */
+@media (pointer: coarse) {
+  .ui-menu-item {
+    min-height: 44px;
+  }
+  .ui-switch {
+    transform: scale(1.15);
+  }
+  .ui-kbd,
+  .ui-bar-caret {
+    display: none;
+  }
+  .ui-swatches {
+    gap: 8px;
+  }
+  .ui-popover .ui-swatch-button {
+    width: 28px;
+    height: 28px;
+  }
 }
