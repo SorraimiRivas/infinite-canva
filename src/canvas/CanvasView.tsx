@@ -34,6 +34,7 @@ export function CanvasView() {
     let cancelled = false;
     const ro = new ResizeObserver(() => {
       setViewportSize(host.clientWidth, host.clientHeight);
+      renderer.fitHost();
       interaction?.requestOverlay();
     });
     ro.observe(host);

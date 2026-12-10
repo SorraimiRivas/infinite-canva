@@ -62,6 +62,11 @@ export class Renderer {
     return this.app.canvas;
   }
 
+  /** Pixi only follows window resizes; call this when the host changes size for another reason (a panel opens, closes or is dragged). */
+  fitHost() {
+    if (this.app.renderer) this.app.resize();
+  }
+
   destroy() {
     clearTimeout(this.textResTimer);
     for (const v of this.views.values()) v.destroy();

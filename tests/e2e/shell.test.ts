@@ -66,6 +66,19 @@ describe('app shell', () => {
       await page.locator('.library').waitFor();
       expect(await width(page, '.library')).toBe(520);
 
+      // The board canvas follows the space the panels leave: no dead strip after a resize or when the library closes.
+      const fills = () =>
+        page.evaluate(() => {
+          const h = document.querySelector('.canvas-host')!.getBoundingClientRect();
+          const c = document.querySelector('.canvas-host canvas')!.getBoundingClientRect();
+          return Math.round(h.width - c.width);
+        });
+      await expect.poll(fills).toBe(0);
+      await page.keyboard.press('Control+Shift+L');
+      await expect.poll(fills).toBe(0);
+      await page.keyboard.press('Control+Shift+L');
+      await page.locator('.library').waitFor();
+
       // Double-click puts it back.
       await page.getByRole('separator', { name: 'Resize the library panel' }).dblclick();
       expect(await width(page, '.library')).toBe(256);
