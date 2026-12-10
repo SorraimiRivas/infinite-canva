@@ -6,6 +6,7 @@ import { ingestFile } from '../persist/db';
 import { actions, editor } from '../store/store';
 import { LINK_CARD, measureTextHeight } from './textStyle';
 import { MEDIA_SIZES, textStyleFromPrefs, toolPrefs } from '../store/toolPrefs';
+import { newItemScale } from './scale';
 
 const viewport = { w: window.innerWidth, h: window.innerHeight };
 export function setViewportSize(w: number, h: number) {
@@ -61,9 +62,11 @@ export async function addToLibrary(files: File[]) {
   return metas;
 }
 
-/** Canvas units, never divided by the zoom: an item's size does not depend on how far in you were when you added it. */
+/** "Original" is the picture's own pixels at any zoom; the preset sizes follow the zoom step like other new items. */
 function mediaMaxSide() {
-  return MEDIA_SIZES[toolPrefs.getState().mediaPlace].px;
+  const id = toolPrefs.getState().mediaPlace;
+  const px = MEDIA_SIZES[id].px;
+  return id === 'original' ? px : px * newItemScale(editor.getState().camera.zoom);
 }
 
 /** Place library assets on the canvas in a row centered on `at`. */
@@ -95,9 +98,11 @@ export function insertLink(rawUrl: string, title = '', at: Vec2 = viewportCenter
 }
 
 export function insertText(text: string, at: Vec2, opts: { edit?: boolean; centered?: boolean } = {}) {
-  const style = textStyleFromPrefs();
-  const w = Math.round(Math.max(160, style.fontSize * 13));
-  const item = { ...createText({ x: at.x, y: at.y, w, h: 60 }, text), ...style };
+  const k = newItemScale(editor.getState().camera.zoom);
+  const prefs = textStyleFromPrefs();
+  const style = { ...prefs, fontSize: prefs.fontSize * k, padding: prefs.padding * k, radius: prefs.radius * k };
+  const w = Math.max(160, prefs.fontSize * 13) * k;
+  const item = { ...createText({ x: at.x, y: at.y, w, h: 60 * k }, text), ...style };
   item.h = measureTextHeight(item);
   if (opts.centered) {
     item.x -= w / 2;

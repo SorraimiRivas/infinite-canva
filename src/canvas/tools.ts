@@ -31,6 +31,7 @@ import {
 } from '../model/curves';
 import { actions, checkpoint, editor } from '../store/store';
 import { CLICK_SHAPE_SIDE, toolPrefs } from '../store/toolPrefs';
+import { forZoom, newItemScale } from './scale';
 import { createStore, useStore } from 'zustand';
 
 export interface ToolGesture {
@@ -180,7 +181,8 @@ export function startArrow(p: Vec2): ToolGesture {
     start: startTarget ? { itemId: startTarget.id, anchor: { x: 0.5, y: 0.5 }, point: ZERO } : { point: ZERO },
     end: { point: ZERO },
     bend: 0,
-    strokeWidth: prefs.arrowWidth,
+    strokeWidth: forZoom(prefs.arrowWidth, zoom()),
+    ...(newItemScale(zoom()) !== 1 ? { scale: newItemScale(zoom()) } : {}),
     color: prefs.arrowColor,
     dash: prefs.arrowDash,
     startHead: prefs.arrowHeads === 'both' ? 'arrow' : 'none',
@@ -226,6 +228,8 @@ export function startArrow(p: Vec2): ToolGesture {
  */
 export function startShape(p: Vec2): ToolGesture {
   const prefs = toolPrefs.getState();
+  const k = newItemScale(zoom());
+  const scaled = (s: ShapeItem): ShapeItem => ({ ...s, strokeWidth: s.strokeWidth * k, radius: s.radius * k });
   const style = { fill: prefs.shapeFill, stroke: prefs.shapeStroke };
   let shape: ShapeItem | null = null;
   const frameFor = (q: Vec2, e: { shiftKey: boolean; altKey: boolean }) => dragFrame(p, q, { square: e.shiftKey, fromCenter: e.altKey });
@@ -237,7 +241,7 @@ export function startShape(p: Vec2): ToolGesture {
     move(q, e) {
       if (!shape) {
         if (len(sub(q, p)) * zoom() < 4) return;
-        shape = createShape(frameFor(q, e), prefs.shapeKind, style);
+        shape = scaled(createShape(frameFor(q, e), prefs.shapeKind, style));
         actions.addItems([shape], { select: false });
         return;
       }
@@ -248,8 +252,8 @@ export function startShape(p: Vec2): ToolGesture {
     up(q, e) {
       if (shape) return finish(shape.id);
       // A click without a drag: a default-size shape centred on the click.
-      const side = CLICK_SHAPE_SIDE;
-      const made = createShape({ x: q.x - side / 2, y: q.y - side / 2, w: side, h: side }, prefs.shapeKind, style);
+      const side = CLICK_SHAPE_SIDE * k;
+      const made = scaled(createShape({ x: q.x - side / 2, y: q.y - side / 2, w: side, h: side }, prefs.shapeKind, style));
       actions.addItems([made], { select: false });
       void e;
       finish(made.id);
@@ -433,7 +437,7 @@ export function startStroke(p: Vec2, e: PointerEvent): ToolGesture {
   const pressure = (ev: PointerEvent) => (ev.pointerType === 'pen' && ev.pressure > 0 ? ev.pressure : 0.5);
   const world: [number, number, number][] = [[p.x, p.y, pressure(e)]];
   const now = Date.now();
-  const pad = prefs.drawWidth;
+  const pad = forZoom(prefs.drawWidth, zoom());
   const build = (): StrokeItem => {
     let minX = Infinity;
     let minY = Infinity;
@@ -474,7 +478,7 @@ export function startStroke(p: Vec2, e: PointerEvent): ToolGesture {
     createdAt: now,
     updatedAt: now,
     points: [],
-    strokeWidth: prefs.drawWidth,
+    strokeWidth: pad,
     color: prefs.drawColor,
     smoothing: prefs.drawSmoothing,
   };
@@ -563,7 +567,7 @@ export function penDown(p: Vec2): ToolGesture {
       updatedAt: now,
       nodes: [],
       closed: false,
-      strokeWidth: prefs.penWidth,
+      strokeWidth: forZoom(prefs.penWidth, zoom()),
       color: prefs.penColor,
       fill: prefs.penFill,
       cornerRadius: 0,

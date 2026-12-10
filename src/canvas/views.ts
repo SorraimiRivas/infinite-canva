@@ -432,7 +432,8 @@ export class ArrowView extends ItemView<ArrowItem> {
     const a = item.start.point;
     const b = item.end.point;
     const w = item.strokeWidth;
-    const head = 6 + w * 2.2;
+    const k = item.scale ?? 1;
+    const head = 6 * k + w * 2.2;
     const pts = arrowPoints(item, a, b, { x: 0, y: 0 });
     // Tangents at the ends for the heads.
     const tA = sub(pts[0], pts[1]);
@@ -446,7 +447,7 @@ export class ArrowView extends ItemView<ArrowItem> {
     line[0] = trim(pts[0], tA, item.startHead);
     line[line.length - 1] = trim(pts[pts.length - 1], tB, item.endHead);
     const g = this.g.clear();
-    strokeDashed(g, line, item.dash, w);
+    strokeDashed(g, line, item.dash, w, k);
     g.stroke({ width: w, color: canvasInk(item.color), cap: 'round', join: 'round' });
     const drawHead = (p: Vec2, t: Vec2, kind: ArrowItem['endHead']) => {
       if (kind === 'arrow') {
@@ -466,13 +467,14 @@ export class ArrowView extends ItemView<ArrowItem> {
 
     // Label pill at the curve's midpoint.
     this.label.text = item.label;
+    if (this.label.style.fontSize !== 14 * k) this.label.style.fontSize = 14 * k;
     this.labelBg.clear();
     this.label.visible = !!item.label;
     if (item.label) {
       const mid = item.via?.length ? pointAlong(pts, 0.5) : item.bend ? quadAt(a, arrowControl(a, b, item.bend), b, 0.5) : lerp(a, b, 0.5);
-      const pw = this.label.width + 14;
-      const ph = this.label.height + 6;
-      this.labelBg.roundRect(mid.x - pw / 2, mid.y - ph / 2, pw, ph, ph / 2).fill('#ffffff').stroke({ width: 1, color: item.color, alpha: 0.35 });
+      const pw = this.label.width + 14 * k;
+      const ph = this.label.height + 6 * k;
+      this.labelBg.roundRect(mid.x - pw / 2, mid.y - ph / 2, pw, ph, ph / 2).fill('#ffffff').stroke({ width: k, color: item.color, alpha: 0.35 });
       this.label.position.set(mid.x - this.label.width / 2, mid.y - this.label.height / 2);
     }
   }
@@ -486,14 +488,14 @@ export class ArrowView extends ItemView<ArrowItem> {
 }
 
 /** Polyline into `g` as solid, dashed or dotted (caller strokes). */
-function strokeDashed(g: Graphics, pts: Vec2[], dash: ArrowItem['dash'], w: number) {
+function strokeDashed(g: Graphics, pts: Vec2[], dash: ArrowItem['dash'], w: number, k = 1) {
   if (dash === 'solid') {
     g.moveTo(pts[0].x, pts[0].y);
     for (const p of pts.slice(1)) g.lineTo(p.x, p.y);
     return;
   }
-  const on = dash === 'dashed' ? w * 3 + 6 : 0.1;
-  const off = dash === 'dashed' ? w * 2 + 6 : w * 2 + 2;
+  const on = dash === 'dashed' ? w * 3 + 6 * k : 0.1 * k;
+  const off = dash === 'dashed' ? w * 2 + 6 * k : w * 2 + 2 * k;
   let drawing = true;
   let left = on;
   g.moveTo(pts[0].x, pts[0].y);

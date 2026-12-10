@@ -37,7 +37,7 @@ export function TextEditor() {
     padding: item.padding,
     fontFamily: FONT_FAMILY,
     fontSize: item.fontSize,
-    lineHeight: `${Math.round(item.fontSize * LINE_HEIGHT)}px`,
+    lineHeight: `${item.fontSize >= 10 ? Math.round(item.fontSize * LINE_HEIGHT) : item.fontSize * LINE_HEIGHT}px`,
     color: item.color,
     textAlign: item.align,
     outlineWidth: 2 / zoom,
@@ -80,7 +80,7 @@ export function ArrowLabelEditor() {
     <input
       className="label-editor"
       autoFocus
-      style={{ left: x, top: y, fontSize: Math.max(11, 14 * camera.zoom) }}
+      style={{ left: x, top: y, fontSize: Math.max(11, 14 * (item.scale ?? 1) * camera.zoom) }}
       value={item.label}
       placeholder="Label"
       size={Math.max(6, item.label.length + 1)}

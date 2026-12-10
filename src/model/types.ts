@@ -140,6 +140,8 @@ export interface ArrowItem extends BaseItem {
   dash: 'solid' | 'dashed' | 'dotted';
   startHead: 'none' | 'arrow' | 'dot';
   endHead: 'none' | 'arrow' | 'dot';
+  /** Size step the arrow was made at (see canvas/scale.ts); scales the head, dashes and label. Absent = 1. */
+  scale?: number;
   /** Label drawn on the arrow, e.g. "then", "transitions to". */
   label: string;
   /**

@@ -369,8 +369,8 @@ function TypographySection({ item }: { item: Item }) {
             prefix={<TextAa size={12} />}
             label="Font size"
             value={item.fontSize}
-            min={4}
-            max={400}
+            min={0.5}
+            max={4000}
             onChange={(fontSize) => set(item, 'fontSize', { fontSize, h: measureTextHeight({ ...item, fontSize }) })}
           />
           <Segmented

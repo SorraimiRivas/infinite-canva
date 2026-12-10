@@ -488,7 +488,7 @@ export class Interaction {
               const { a, b } = arrowEnds(o.arrow);
               return arrowFromEnds(it as ArrowItem, scaleP(a), scaleP(b));
             }
-            if (it.type === 'text') return { ...next, fontSize: Math.max(4, Math.round(it.fontSize * (next.w / it.w) * 10) / 10) };
+            if (it.type === 'text') return { ...next, fontSize: Math.max(0.5, Math.round(it.fontSize * (next.w / it.w) * 100) / 100) };
             return scaleGeometry(o.orig, next);
           },
           { history: false },

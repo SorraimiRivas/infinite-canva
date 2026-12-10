@@ -28,7 +28,7 @@ import { canvasApi } from '../canvas/CanvasView';
 import { groupingOf, territoryShape } from '../model/territories';
 import { openCommandMenu, openShortcuts, toggleBoardPanel, toggleFocusMode, toggleLibrary, useShell } from '../store/uiState';
 import { setThemePref } from '../theme/theme';
-import { setToolPrefs } from '../store/toolPrefs';
+import { setToolPrefs, toolPrefs } from '../store/toolPrefs';
 import { exportBoard, importBoard } from './boardActions';
 import { bridgeState, setAgentBridge } from '../agent/host';
 import { Button, Dialog, DialogHeader, Kbd, MenuItem, MenuLabel } from './kit';
@@ -60,6 +60,7 @@ function staticCommands(): Command[] {
     { id: 'theme-night', group: 'View', label: 'Use Night theme', keywords: 'dark', icon: <Moon {...I} />, run: () => setThemePref('night') },
     { id: 'theme-day', group: 'View', label: 'Use Day theme', keywords: 'light', icon: <Sun {...I} />, run: () => setThemePref('day') },
     { id: 'theme-system', group: 'View', label: 'Match system theme', icon: <Monitor {...I} />, run: () => setThemePref('system') },
+    { id: 'follow-zoom', group: 'View', label: 'Toggle new items follow zoom', keywords: 'size scale dynamic fixed', icon: <ArrowsOut {...I} />, run: () => setToolPrefs({ followZoom: !toolPrefs.getState().followZoom }) },
     { id: 'select-all', group: 'Edit', label: 'Select all', hint: '⌘A', icon: <Selection {...I} />, run: () => actions.select([...editor.getState().board.order]) },
     { id: 'undo', group: 'Edit', label: 'Undo', hint: '⌘Z', icon: <ArrowCounterClockwise {...I} />, run: actions.undo },
     { id: 'redo', group: 'Edit', label: 'Redo', hint: '⌘⇧Z', icon: <ArrowClockwise {...I} />, run: actions.redo },

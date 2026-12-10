@@ -8,12 +8,13 @@ export function textStyleFor(item: Pick<TextItem, 'fontSize' | 'color' | 'align'
   return new TextStyle({
     fontFamily: FONT_FAMILY,
     fontSize: item.fontSize,
-    lineHeight: Math.round(item.fontSize * LINE_HEIGHT),
+    // Whole pixels at ordinary sizes; exact for the tiny text of a zoomed-in note.
+    lineHeight: item.fontSize >= 10 ? Math.round(item.fontSize * LINE_HEIGHT) : item.fontSize * LINE_HEIGHT,
     fill: item.color,
     align: item.align,
     wordWrap: true,
     breakWords: true,
-    wordWrapWidth: Math.max(10, item.w - item.padding * 2),
+    wordWrapWidth: Math.max(Math.min(10, item.fontSize), item.w - item.padding * 2),
     whiteSpace: 'pre-line',
   });
 }
@@ -21,7 +22,8 @@ export function textStyleFor(item: Pick<TextItem, 'fontSize' | 'color' | 'align'
 /** Height a text card needs to show all its text at its current width. */
 export function measureTextHeight(item: Pick<TextItem, 'text' | 'fontSize' | 'color' | 'align' | 'w' | 'padding'>): number {
   const m = CanvasTextMetrics.measureText(item.text || ' ', textStyleFor(item));
-  return Math.ceil(m.height + item.padding * 2);
+  const h = m.height + item.padding * 2;
+  return item.fontSize >= 10 ? Math.ceil(h) : h;
 }
 
 export const LINK_CARD = { w: 320, h: 96 };

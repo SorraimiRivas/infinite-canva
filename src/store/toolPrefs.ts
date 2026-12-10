@@ -22,6 +22,8 @@ export interface ToolPrefs {
   shapeKind: ShapeKind;
   shapeFill: string;
   shapeStroke: string;
+  /** New items are sized for the zoom you are working at (see canvas/scale.ts). Off = one fixed canvas size. */
+  followZoom: boolean;
 }
 
 export type TextPresetId = 'sticky' | 'plain' | 'card' | 'dark';
@@ -47,10 +49,9 @@ export const TEXT_SIZES = [
 export const TEXT_COLORS = ['#1f1d1a', '#5b5750', '#c8412f', '#e0812b', '#2f8f5b', '#3a6ee8', '#7a4fd6', '#ffffff'];
 
 /**
- * Size of newly added media in canvas units, the same at every zoom level, so
- * a picture added while zoomed in is the same size as one added zoomed out and
- * stays in proportion with arrows, notes and shapes. "Original" is the
- * picture's own pixels (1 px = 1 unit), capped only for very large files.
+ * Size of newly added media. "Original" is the picture's own pixels (1 px =
+ * 1 canvas unit) whatever the zoom, capped only for very large files. The
+ * other sizes are screen pixels at the zoom step you are working at.
  */
 export const MEDIA_SIZES: Record<MediaSizeId, { label: string; px: number }> = {
   original: { label: 'Original', px: 1600 },
@@ -59,7 +60,7 @@ export const MEDIA_SIZES: Record<MediaSizeId, { label: string; px: number }> = {
   large: { label: 'Large', px: 720 },
 };
 
-/** Side of a shape dropped with a click instead of a drag, in canvas units. */
+/** Side of a shape dropped with a click instead of a drag, before the zoom step is applied. */
 export const CLICK_SHAPE_SIDE = 120;
 
 const KEY = 'ics:toolPrefs';
@@ -82,6 +83,7 @@ const defaults: ToolPrefs = {
   shapeKind: 'rect',
   shapeFill: '#dbe6ff',
   shapeStroke: '#3a6ee8',
+  followZoom: true,
 };
 
 export const SHAPE_FILLS = ['transparent', '#dbe6ff', '#fff6c9', '#ffd9d2', '#d8f0e2', '#ece3ff', '#1f1d1a'];

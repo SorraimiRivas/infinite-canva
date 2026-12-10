@@ -76,6 +76,7 @@ function zoomAtCenter(factor: number) {
 export function Toolbar() {
   const tool = useEditor((s) => s.tool);
   const zoom = useEditor((s) => s.camera.zoom);
+  const followZoom = useToolPrefs((s) => s.followZoom);
   const mapOpen = useMapState((s) => s.open);
   const [menu, setMenu] = useState<Menu>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -199,6 +200,8 @@ export function Toolbar() {
               <MenuSeparator />
               <MenuItem icon={<CornersOut size={18} />} label="Zoom to fit" hint="⇧1" onClick={() => (canvasApi.interaction?.zoomToFit(), setMenu(null))} />
               <MenuItem label="Zoom to selection" hint="⇧2" onClick={() => (canvasApi.interaction?.zoomToFit(true), setMenu(null))} />
+              <MenuSeparator />
+              <MenuItem label="New items follow zoom" checked={followZoom} onClick={() => setToolPrefs({ followZoom: !followZoom })} />
             </>
           }
         >
