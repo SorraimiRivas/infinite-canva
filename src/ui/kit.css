@@ -843,15 +843,20 @@ a.ui-icon-button {
 .ui-bar-button:active {
   transform: scale(0.94);
 }
-/* Chosen: the key stays pressed in, lit from above like a real button held down. */
+/* Chosen: the key stays pressed in. A pale well cut into the bar, shaded along its top edge and
+   catching light along the bottom, with the icon in the accent colour. */
 .ui-bar-button.on,
 .ui-bar-tool:has(> .ui-bar-button.on) {
-  background: color-mix(in srgb, var(--accent) 90%, black);
-  color: var(--on-accent);
+  background: var(--surface-sunken);
+  color: var(--accent);
   box-shadow:
-    inset 0 2px 4px rgb(0 0 0 / 0.38),
-    inset 0 0 0 1px rgb(0 0 0 / 0.18),
-    inset 0 -1px 0 color-mix(in srgb, var(--on-accent) 16%, transparent);
+    inset 0 2px 3px rgb(0 0 0 / 0.22),
+    inset 0 0 0 1px rgb(0 0 0 / 0.1),
+    0 1px 0 color-mix(in srgb, var(--on-accent) 8%, transparent);
+}
+.ui-bar-button.on:hover {
+  background: var(--surface-sunken);
+  color: var(--accent);
 }
 .ui-bar-button.on > svg {
   transform: translateY(1px);
@@ -892,11 +897,20 @@ a.ui-icon-button {
     box-shadow var(--dur-press) var(--ease-out);
 }
 .ui-bar-tool:has(> .ui-bar-button.on) {
-  padding-right: 12px;
+  padding-right: 14px;
 }
-.ui-bar-tool > .ui-bar-button.on {
+.ui-bar-tool > .ui-bar-button.on,
+.ui-bar-tool > .ui-bar-button.on:hover {
   background: transparent;
   box-shadow: none;
+}
+/* In the chosen key the arrow gets its own space, set in from the edge by about as much as the icon is. */
+.ui-bar-tool:has(> .ui-bar-button.on) > .ui-bar-caret {
+  right: 5px;
+  color: var(--accent);
+}
+.ui-bar-tool:has(> .ui-bar-button.on) > .ui-bar-button {
+  width: calc(var(--tool-h) - 2px);
 }
 .ui-bar-caret {
   position: absolute;
@@ -936,9 +950,6 @@ a.ui-icon-button {
 .ui-bar-tool:not(:has(> .ui-bar-button.on)).open > .ui-bar-button {
   background: var(--surface-hover);
   color: var(--ink);
-}
-.ui-bar-tool:has(> .ui-bar-button.on) > .ui-bar-caret {
-  color: var(--on-accent);
 }
 .ui-bar-caret:hover {
   background: color-mix(in srgb, var(--ink) 12%, transparent);
