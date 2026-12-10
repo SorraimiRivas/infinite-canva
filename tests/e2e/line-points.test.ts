@@ -36,6 +36,8 @@ async function lineOnBoard() {
   const b = await agent.call('add_note', { text: 'B', x: 720, y: 0, width: 120 });
   const line = await agent.call('connect_items', { from: a.json.id, to: b.json.id, style: 'line' });
   await page.locator('.canvas-host canvas').first().click({ position: { x: 5, y: 400 } });
+  // Fold the map away so it cannot sit over the line once the settings panel opens.
+  await page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Map' }).click();
   await page.keyboard.press('Shift+1');
   await page.waitForTimeout(400);
   return { page, id: line.json.id as string };

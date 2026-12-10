@@ -24,6 +24,8 @@ export interface ToolPrefs {
   shapeStroke: string;
   /** New items are sized for the zoom you are working at (see canvas/scale.ts). Off = one fixed canvas size. */
   followZoom: boolean;
+  /** Colours picked lately in any tool's colour card, newest first. */
+  recentColors: string[];
 }
 
 export type TextPresetId = 'sticky' | 'plain' | 'card' | 'dark';
@@ -84,6 +86,7 @@ const defaults: ToolPrefs = {
   shapeFill: '#dbe6ff',
   shapeStroke: '#3a6ee8',
   followZoom: true,
+  recentColors: [],
 };
 
 export const SHAPE_FILLS = ['transparent', '#dbe6ff', '#fff6c9', '#ffd9d2', '#d8f0e2', '#ece3ff', '#1f1d1a'];
@@ -101,6 +104,7 @@ function load(): ToolPrefs {
   try {
     const prefs = { ...defaults, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') };
     if (!(prefs.mediaPlace in MEDIA_SIZES)) prefs.mediaPlace = defaults.mediaPlace;
+    if (!Array.isArray(prefs.recentColors)) prefs.recentColors = [];
     return prefs;
   } catch {
     return defaults;
@@ -112,6 +116,16 @@ toolPrefs.subscribe((s) => localStorage.setItem(KEY, JSON.stringify(s)));
 
 export const useToolPrefs = <T>(sel: (s: ToolPrefs) => T) => useStore(toolPrefs, sel);
 export const setToolPrefs = (p: Partial<ToolPrefs>) => toolPrefs.setState(p);
+
+export const RECENT_COLORS_MAX = 8;
+
+/** Remember a colour as just used: newest first, no repeats, "none" is not a colour. */
+export function rememberColor(color: string) {
+  if (color === 'transparent') return;
+  const c = color.toLowerCase();
+  const rest = toolPrefs.getState().recentColors.filter((x) => x !== c);
+  toolPrefs.setState({ recentColors: [c, ...rest].slice(0, RECENT_COLORS_MAX) });
+}
 
 /** Style fields for a new text note from the current text tool options. */
 export function textStyleFromPrefs(): Pick<TextItem, 'fill' | 'color' | 'padding' | 'radius' | 'fontSize'> {

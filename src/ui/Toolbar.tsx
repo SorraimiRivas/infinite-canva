@@ -1,6 +1,11 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
+  ArrowRight,
   ArrowUpRight,
+  ArrowsHorizontal,
+  LineSegment,
+  Question,
+  WaveSine,
   Circle,
   Diamond,
   Square,
@@ -31,7 +36,9 @@ import {
   TEXT_COLORS,
   TEXT_PRESETS,
   TEXT_SIZES,
+  rememberColor,
   setToolPrefs,
+  toolPrefs,
   useToolPrefs,
   type MediaSizeId,
   type TextPresetId,
@@ -43,18 +50,20 @@ import {
   Bar,
   BarButton,
   BarGroup,
+  BarPop,
   BarSeparator,
   Button,
-  MenuGroup,
+  ColorChip,
+  ColorField,
+  DashMark,
   MenuItem,
+  MenuLabel,
   MenuNote,
   MenuSeparator,
   MenuTips,
   Segmented,
   Swatches,
   TextInput,
-  Tile,
-  Tiles,
   WeightMark,
   useDismiss,
 } from './kit';
@@ -70,8 +79,9 @@ function zoomAtCenter(factor: number) {
 }
 
 /**
- * Bottom dock. Each tool has a popup (Figma style) with its actions and
- * options; the caret next to a tool opens it.
+ * Bottom dock. Each tool's options show as a compact bar just above the
+ * dock; the arrow to the right of a tool opens it, and so does clicking the
+ * tool that is already chosen.
  */
 export function Toolbar() {
   const tool = useEditor((s) => s.tool);
@@ -88,7 +98,7 @@ export function Toolbar() {
   const moveTool = tool === 'hand' ? 'hand' : 'select';
   const MoveIcon = moveTool === 'hand' ? Hand : Cursor;
 
-  const group = (m: Exclude<Menu, null>) => ({ open: menu === m, onToggle: () => toggle(m), caret: true });
+  const group = (m: Exclude<Menu, null>, label: string) => ({ open: menu === m, onToggle: () => toggle(m), caret: true, options: 'bar' as const, label });
   const pickFiles = () => fileRef.current?.click();
 
   return (
@@ -96,13 +106,19 @@ export function Toolbar() {
       <Bar nav label="Tools" className="dock">
         {/* Move / pan */}
         <BarGroup
-          {...group('move')}
+          {...group('move', 'Move options')}
           popover={
             <>
-              <MenuItem icon={<Cursor size={18} />} label="Select" hint="V" checked={tool === 'select'} onClick={() => (actions.setTool('select'), setMenu(null))} />
-              <MenuItem icon={<Hand size={18} />} label="Pan" hint="H" checked={tool === 'hand'} onClick={() => (actions.setTool('hand'), setMenu(null))} />
-              <MenuSeparator />
-              <MenuItem icon={<Selection size={18} />} label="Select all" hint="⌘A" onClick={() => (actions.select([...editor.getState().board.order]), setMenu(null))} />
+              <BarButton text on={tool === 'select'} label="Select (V)" onClick={() => actions.setTool('select')}>
+                <Cursor size={16} /> Select
+              </BarButton>
+              <BarButton text on={tool === 'hand'} label="Pan (H)" onClick={() => actions.setTool('hand')}>
+                <Hand size={16} /> Pan
+              </BarButton>
+              <BarSeparator />
+              <BarButton text label="Select all (⌘A)" onClick={() => (actions.select([...editor.getState().board.order]), setMenu(null))}>
+                <Selection size={16} /> Select all
+              </BarButton>
             </>
           }
         >
@@ -117,25 +133,25 @@ export function Toolbar() {
         </BarGroup>
 
         {/* Text */}
-        <BarGroup {...group('text')} popover={<TextOptions />} wide>
+        <BarGroup {...group('text', 'Text options')} popover={<TextOptions />}>
           <BarButton on={tool === 'text'} label="Text note" title="Text note (T)" onClick={() => actions.setTool(tool === 'text' ? 'select' : 'text')}>
             <TextT {...ICON} weight={tool === 'text' ? 'bold' : 'regular'} />
           </BarButton>
         </BarGroup>
 
         {/* Shapes: one tool, one active kind */}
-        <BarGroup {...group('shape')} popover={<ShapeOptions onPick={() => setMenu(null)} />} wide>
+        <BarGroup {...group('shape', 'Shape options')} popover={<ShapeOptions />}>
           <ShapeToolButton current={tool} />
         </BarGroup>
 
         {/* Arrow, draw, pen */}
-        <BarGroup {...group('arrow')} popover={<ArrowOptions />} wide>
+        <BarGroup {...group('arrow', 'Arrow options')} popover={<ArrowOptions />}>
           <ToolButton tool="arrow" current={tool} label="Arrow (A)" icon={<ArrowUpRight {...ICON} weight={tool === 'arrow' ? 'bold' : 'regular'} />} />
         </BarGroup>
-        <BarGroup {...group('draw')} popover={<DrawOptions />} wide>
+        <BarGroup {...group('draw', 'Draw options')} popover={<DrawOptions />}>
           <ToolButton tool="draw" current={tool} label="Draw (D)" icon={<Scribble {...ICON} weight={tool === 'draw' ? 'bold' : 'regular'} />} />
         </BarGroup>
-        <BarGroup {...group('pen')} popover={<PenOptions />} wide>
+        <BarGroup {...group('pen', 'Pen options')} popover={<PenOptions />}>
           <ToolButton tool="pen" current={tool} label="Pen (P)" icon={<PenNib {...ICON} weight={tool === 'pen' ? 'fill' : 'regular'} />} />
         </BarGroup>
 
@@ -143,16 +159,19 @@ export function Toolbar() {
 
         {/* Media */}
         <BarGroup
-          {...group('media')}
+          {...group('media', 'Media options')}
           popover={
             <>
-              <MenuItem icon={<UploadSimple size={18} />} label="Upload images, GIFs, videos…" onClick={() => (pickFiles(), setMenu(null))} />
-              <MenuSeparator />
+              <BarButton text label="Upload images, GIFs, videos" onClick={() => (pickFiles(), setMenu(null))}>
+                <UploadSimple size={16} /> Upload
+              </BarButton>
+              <BarSeparator />
               <MediaSizeOptions />
-              <MenuNote>You can also drop files on the canvas or paste them.</MenuNote>
+              <Help label="About adding media">
+                <MenuNote>Size is how big pictures land when added. You can also drop files on the canvas or paste them.</MenuNote>
+              </Help>
             </>
           }
-          wide
         >
           <BarButton label="Add media" onClick={pickFiles}>
             <ImageSquare {...ICON} />
@@ -160,7 +179,7 @@ export function Toolbar() {
         </BarGroup>
 
         {/* Link: the popover is the form */}
-        <BarGroup {...group('link')} popover={<LinkForm onDone={() => setMenu(null)} />} wide>
+        <BarGroup {...group('link', 'Add a link card')} popover={<LinkForm onDone={() => setMenu(null)} />}>
           <BarButton open={menu === 'link'} label="Add a link card" onClick={() => toggle('link')}>
             <LinkSimple {...ICON} />
           </BarButton>
@@ -217,6 +236,62 @@ export function Toolbar() {
   );
 }
 
+/** A help mark at the end of an options bar; its tips open in a small card. */
+function Help({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <BarPop label={label} wide popover={children}>
+      <Question size={16} />
+    </BarPop>
+  );
+}
+
+/** One colour setting: a chip showing the current colour; its card has recent colours, the defaults and a picker. */
+function ColorPick({ label, colors, value, onPick, ring }: { label: string; colors: readonly string[]; value: string; onPick: (c: string) => void; ring?: boolean }) {
+  return (
+    <BarPop label={label} popover={(close) => <ColorCard label={label} colors={colors} value={value} onPick={onPick} close={close} />}>
+      <ColorChip color={value} ring={ring} />
+    </BarPop>
+  );
+}
+
+function ColorCard({ label, colors, value, onPick, close }: { label: string; colors: readonly string[]; value: string; onPick: (c: string) => void; close: () => void }) {
+  // What was recent when the card opened: the row does not reshuffle while you are choosing.
+  const [recent] = useState(() => toolPrefs.getState().recentColors);
+  // A colour mixed in the picker counts as used once the card closes, not at every step of the drag.
+  const mixed = useRef<string | null>(null);
+  useEffect(
+    () => () => {
+      if (mixed.current) rememberColor(mixed.current);
+    },
+    [],
+  );
+  const pick = (c: string) => {
+    mixed.current = null;
+    rememberColor(c);
+    onPick(c);
+    close();
+  };
+  return (
+    <>
+      {recent.length > 0 && (
+        <>
+          <MenuLabel>Recent</MenuLabel>
+          <Swatches label={`Recent ${label.toLowerCase()}`} colors={recent} value={value} onPick={pick} />
+          <MenuLabel>Default</MenuLabel>
+        </>
+      )}
+      <Swatches label={label} colors={colors} value={value} onPick={pick} />
+      <ColorField
+        value={value}
+        onChange={(c) => {
+          mixed.current = c;
+          onPick(c);
+        }}
+      />
+    </>
+  );
+}
+
 function TextOptions() {
   const preset = useToolPrefs((s) => s.textPreset);
   const size = useToolPrefs((s) => s.textSize);
@@ -224,35 +299,38 @@ function TextOptions() {
   const effective = color ?? TEXT_PRESETS[preset].color;
   return (
     <>
-      <MenuGroup label="Style">
-        <Tiles label="Style">
-          {(Object.keys(TEXT_PRESETS) as TextPresetId[]).map((id) => {
-            const p = TEXT_PRESETS[id];
-            return (
-              <Tile key={id} label={p.label} on={preset === id} onClick={() => setToolPrefs({ textPreset: id, textColor: null })}>
-                <span
-                  className="text-preset"
-                  style={{
-                    background: p.fill === 'transparent' ? 'transparent' : p.fill,
-                    color: p.color,
-                    borderRadius: Math.min(p.radius, 6),
-                    borderStyle: p.fill === 'transparent' ? 'dashed' : 'solid',
-                  }}
-                >
-                  Aa
-                </span>
-              </Tile>
-            );
-          })}
-        </Tiles>
-      </MenuGroup>
-      <MenuGroup label="Size">
-        <Segmented label="Size" value={size} options={TEXT_SIZES} onChange={(v) => setToolPrefs({ textSize: v })} />
-      </MenuGroup>
-      <MenuGroup label="Text color">
-        <Swatches label="Text color" colors={TEXT_COLORS} value={effective} onPick={(c) => setToolPrefs({ textColor: c })} />
-      </MenuGroup>
-      <MenuNote>Applies to new notes. Click the canvas with the text tool, or double-click anywhere.</MenuNote>
+      <Segmented
+        label="Style"
+        value={preset}
+        options={(Object.keys(TEXT_PRESETS) as TextPresetId[]).map((id) => {
+          const p = TEXT_PRESETS[id];
+          return {
+            value: id,
+            label: p.label,
+            icon: (
+              <span
+                className="text-preset"
+                style={{
+                  background: p.fill === 'transparent' ? 'transparent' : p.fill,
+                  color: p.color,
+                  borderRadius: Math.min(p.radius, 4),
+                  borderStyle: p.fill === 'transparent' ? 'dashed' : 'solid',
+                }}
+              >
+                Aa
+              </span>
+            ),
+          };
+        })}
+        onChange={(id) => setToolPrefs({ textPreset: id, textColor: null })}
+      />
+      <BarSeparator />
+      <Segmented label="Size" value={size} options={TEXT_SIZES} onChange={(v) => setToolPrefs({ textSize: v })} />
+      <BarSeparator />
+      <ColorPick label="Text color" colors={TEXT_COLORS} value={effective} onPick={(c) => setToolPrefs({ textColor: c })} />
+      <Help label="About text notes">
+        <MenuNote>Applies to new notes. Click the canvas with the text tool, or double-click anywhere.</MenuNote>
+      </Help>
     </>
   );
 }
@@ -260,38 +338,40 @@ function TextOptions() {
 function MediaSizeOptions() {
   const size = useToolPrefs((s) => s.mediaPlace);
   return (
-    <MenuGroup label="Size when added">
-      <Segmented
-        label="Size when added"
-        value={size}
-        options={(Object.keys(MEDIA_SIZES) as MediaSizeId[]).map((id) => ({ value: id, label: MEDIA_SIZES[id].label }))}
-        onChange={(id) => setToolPrefs({ mediaPlace: id })}
-      />
-    </MenuGroup>
+    <Segmented
+      label="Size when added"
+      value={size}
+      options={(Object.keys(MEDIA_SIZES) as MediaSizeId[]).map((id) => ({ value: id, label: MEDIA_SIZES[id].label }))}
+      onChange={(id) => setToolPrefs({ mediaPlace: id })}
+    />
   );
 }
 
 function LinkForm({ onDone }: { onDone: () => void }) {
   const [url, setUrl] = useState('');
   const [title, setTitle] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState(false);
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
         if (insertLink(url, title, viewportCenter())) onDone();
-        else setError('That does not look like a web address.');
+        else setError(true);
       }}
     >
-      <MenuGroup label="Add a link card">
-        <TextInput autoFocus aria-label="Web address" placeholder="https://youtube.com/watch?v=…" value={url} onChange={(e) => setUrl(e.target.value)} />
-        <TextInput aria-label="Title" placeholder="Title (optional)" value={title} onChange={(e) => setTitle(e.target.value)} />
-        <Button type="submit" variant="primary" block>
-          Add link
-        </Button>
-      </MenuGroup>
-      {error && <MenuNote tone="danger">{error}</MenuNote>}
-      <MenuNote>Tip: paste a URL anywhere on the canvas.</MenuNote>
+      <TextInput
+        autoFocus
+        aria-label="Web address"
+        aria-invalid={error}
+        title={error ? 'That does not look like a web address.' : 'Tip: you can also paste a URL anywhere on the canvas.'}
+        placeholder={error ? 'Enter a web address' : 'https://youtube.com/watch?v=…'}
+        value={url}
+        onChange={(e) => (setUrl(e.target.value), setError(false))}
+      />
+      <TextInput aria-label="Title" placeholder="Title (optional)" value={title} onChange={(e) => setTitle(e.target.value)} />
+      <Button type="submit" variant="primary">
+        Add link
+      </Button>
     </form>
   );
 }
@@ -317,17 +397,13 @@ function StrokeStyle({
 }) {
   return (
     <>
-      <MenuGroup label="Width">
-        <Segmented
-          label="Width"
-          value={width}
-          options={STROKE_WIDTHS.map((w) => ({ value: w.value, label: w.label, icon: <WeightMark px={w.value} /> }))}
-          onChange={onWidth}
-        />
-      </MenuGroup>
-      <MenuGroup label="Color">
-        <Swatches label="Color" colors={STROKE_COLORS} value={color} onPick={onColor} />
-      </MenuGroup>
+      <Segmented
+        label="Width"
+        value={width}
+        options={STROKE_WIDTHS.map((w) => ({ value: w.value, label: w.label, icon: <WeightMark px={w.value} /> }))}
+        onChange={onWidth}
+      />
+      <ColorPick label="Color" colors={STROKE_COLORS} value={color} onPick={onColor} />
     </>
   );
 }
@@ -336,41 +412,40 @@ function ArrowOptions() {
   const p = useToolPrefs((s) => s);
   return (
     <>
-      <MenuGroup label="Type">
-        <Segmented
-          label="Type"
-          value={p.arrowHeads}
-          options={[
-            { value: 'arrow', label: 'Arrow' },
-            { value: 'line', label: 'Line' },
-            { value: 'both', label: 'Two-way' },
-          ]}
-          onChange={(v) => setToolPrefs({ arrowHeads: v })}
-        />
-      </MenuGroup>
-      <MenuGroup label="Style">
-        <Segmented
-          label="Line style"
-          value={p.arrowDash}
-          options={[
-            { value: 'solid', label: 'Solid' },
-            { value: 'dashed', label: 'Dashed' },
-            { value: 'dotted', label: 'Dotted' },
-          ]}
-          onChange={(v) => setToolPrefs({ arrowDash: v })}
-        />
-        <Segmented
-          label="Path"
-          value={p.arrowCurved}
-          options={[
-            { value: false, label: 'Straight' },
-            { value: true, label: 'Curved' },
-          ]}
-          onChange={(v) => setToolPrefs({ arrowCurved: v })}
-        />
-      </MenuGroup>
+      <Segmented
+        label="Type"
+        value={p.arrowHeads}
+        options={[
+          { value: 'arrow', label: 'Arrow', icon: <ArrowRight size={16} /> },
+          { value: 'line', label: 'Line', icon: <Minus size={16} /> },
+          { value: 'both', label: 'Two-way', icon: <ArrowsHorizontal size={16} /> },
+        ]}
+        onChange={(v) => setToolPrefs({ arrowHeads: v })}
+      />
+      <Segmented
+        label="Line style"
+        value={p.arrowDash}
+        options={[
+          { value: 'solid', label: 'Solid', icon: <DashMark dash="solid" /> },
+          { value: 'dashed', label: 'Dashed', icon: <DashMark dash="dashed" /> },
+          { value: 'dotted', label: 'Dotted', icon: <DashMark dash="dotted" /> },
+        ]}
+        onChange={(v) => setToolPrefs({ arrowDash: v })}
+      />
+      <Segmented
+        label="Path"
+        value={p.arrowCurved}
+        options={[
+          { value: false, label: 'Straight', icon: <LineSegment size={16} /> },
+          { value: true, label: 'Curved', icon: <WaveSine size={16} /> },
+        ]}
+        onChange={(v) => setToolPrefs({ arrowCurved: v })}
+      />
+      <BarSeparator />
       <StrokeStyle color={p.arrowColor} width={p.arrowWidth} onColor={(c) => setToolPrefs({ arrowColor: c })} onWidth={(w) => setToolPrefs({ arrowWidth: w })} />
-      <MenuNote>Drag from one item to another to connect them. The arrow follows when they move. Double-click an arrow to label it.</MenuNote>
+      <Help label="About arrows">
+        <MenuNote>Drag from one item to another to connect them. The arrow follows when they move. Double-click an arrow to label it.</MenuNote>
+      </Help>
     </>
   );
 }
@@ -380,19 +455,20 @@ function DrawOptions() {
   return (
     <>
       <StrokeStyle color={p.drawColor} width={p.drawWidth} onColor={(c) => setToolPrefs({ drawColor: c })} onWidth={(w) => setToolPrefs({ drawWidth: w })} />
-      <MenuGroup label="Smoothing">
-        <Segmented
-          label="Smoothing"
-          value={p.drawSmoothing}
-          options={[
-            { value: 0.2, label: 'Raw' },
-            { value: 0.5, label: 'Smooth' },
-            { value: 0.85, label: 'Silky' },
-          ]}
-          onChange={(v) => setToolPrefs({ drawSmoothing: v })}
-        />
-      </MenuGroup>
-      <MenuNote>A stylus draws with pressure.</MenuNote>
+      <BarSeparator />
+      <Segmented
+        label="Smoothing"
+        value={p.drawSmoothing}
+        options={[
+          { value: 0.2, label: 'Raw' },
+          { value: 0.5, label: 'Smooth' },
+          { value: 0.85, label: 'Silky' },
+        ]}
+        onChange={(v) => setToolPrefs({ drawSmoothing: v })}
+      />
+      <Help label="About drawing">
+        <MenuNote>Raw, Smooth and Silky set how much a stroke is smoothed. A stylus draws with pressure.</MenuNote>
+      </Help>
     </>
   );
 }
@@ -404,25 +480,26 @@ function PenOptions() {
   return (
     <>
       <StrokeStyle color={p.penColor} width={p.penWidth} onColor={(c) => setToolPrefs({ penColor: c })} onWidth={(w) => setToolPrefs({ penWidth: w })} />
-      <MenuGroup label="Fill when closed">
-        <Swatches label="Fill when closed" colors={PEN_FILLS} value={p.penFill} onPick={(c) => setToolPrefs({ penFill: c })} />
-      </MenuGroup>
-      <MenuTips
-        items={[
-          <>
-            <b>Click</b> for a corner, <b>click and drag</b> for a curve
-          </>,
-          <>
-            <b>Alt</b> while dragging breaks the handle
-          </>,
-          <>
-            Click the first point to close, <b>Enter</b> or double-click to finish
-          </>,
-          <>
-            <b>Double-click</b> a path later to edit its points
-          </>,
-        ]}
-      />
+      <BarSeparator />
+      <ColorPick label="Fill when closed" colors={PEN_FILLS} value={p.penFill} onPick={(c) => setToolPrefs({ penFill: c })} />
+      <Help label="How the pen works">
+        <MenuTips
+          items={[
+            <>
+              <b>Click</b> for a corner, <b>click and drag</b> for a curve
+            </>,
+            <>
+              <b>Alt</b> while dragging breaks the handle
+            </>,
+            <>
+              Click the first point to close, <b>Enter</b> or double-click to finish
+            </>,
+            <>
+              <b>Double-click</b> a path later to edit its points
+            </>,
+          ]}
+        />
+      </Help>
     </>
   );
 }
@@ -445,34 +522,25 @@ function ShapeToolButton({ current }: { current: Tool }) {
   );
 }
 
-function ShapeOptions({ onPick }: { onPick: () => void }) {
+function ShapeOptions() {
   const p = useToolPrefs((s) => s);
   return (
     <>
-      <div role="radiogroup" aria-label="Shape">
-        {SHAPES.map((s) => (
-          <MenuItem
-            key={s.kind}
-            icon={<s.icon size={18} />}
-            label={s.label}
-            hint={s.key}
-            checked={p.shapeKind === s.kind}
-            onClick={() => {
-              setToolPrefs({ shapeKind: s.kind });
-              actions.setTool('shape');
-              onPick();
-            }}
-          />
-        ))}
-      </div>
-      <MenuSeparator />
-      <MenuGroup label="Fill">
-        <Swatches label="Fill" colors={SHAPE_FILLS} value={p.shapeFill} onPick={(c) => setToolPrefs({ shapeFill: c })} />
-      </MenuGroup>
-      <MenuGroup label="Stroke">
-        <Swatches label="Stroke" colors={SHAPE_STROKES} value={p.shapeStroke} onPick={(c) => setToolPrefs({ shapeStroke: c })} />
-      </MenuGroup>
-      <MenuNote>Drag on the canvas to draw. Shift keeps equal sides, Alt draws from the centre.</MenuNote>
+      <Segmented
+        label="Shape"
+        value={p.shapeKind}
+        options={SHAPES.map((s) => ({ value: s.kind, label: `${s.label}${s.key ? ` (${s.key})` : ''}`, icon: <s.icon size={16} /> }))}
+        onChange={(kind) => {
+          setToolPrefs({ shapeKind: kind });
+          actions.setTool('shape');
+        }}
+      />
+      <BarSeparator />
+      <ColorPick label="Fill" colors={SHAPE_FILLS} value={p.shapeFill} onPick={(c) => setToolPrefs({ shapeFill: c })} />
+      <ColorPick label="Stroke" ring colors={SHAPE_STROKES} value={p.shapeStroke} onPick={(c) => setToolPrefs({ shapeStroke: c })} />
+      <Help label="About shapes">
+        <MenuNote>Drag on the canvas to draw. Shift keeps equal sides, Alt draws from the centre.</MenuNote>
+      </Help>
     </>
   );
 }

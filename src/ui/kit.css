@@ -328,7 +328,14 @@
   font: inherit;
   font-size: 12px;
   cursor: pointer;
-  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+  transition:
+    background var(--dur-press) var(--ease-out),
+    color var(--dur-press) var(--ease-out),
+    box-shadow var(--dur-press) var(--ease-out),
+    transform var(--dur-press) var(--ease-out);
+}
+.ui-segmented button:active {
+  transform: scale(0.94);
 }
 .ui-segmented button:hover {
   color: var(--ink);
@@ -666,6 +673,15 @@ a.ui-icon-button {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 18%, transparent);
   cursor: pointer;
 }
+.ui-swatch-button {
+  transition: transform var(--dur-settle) var(--ease-spring);
+}
+.ui-swatch-button:hover {
+  transform: scale(1.15);
+}
+.ui-swatch-button:active {
+  transform: scale(0.95);
+}
 .ui-swatch-button.none {
   background: linear-gradient(135deg, transparent 44%, var(--danger) 44%, var(--danger) 56%, transparent 56%), var(--surface);
 }
@@ -809,16 +825,35 @@ a.ui-icon-button {
   color: var(--ink-muted);
   font: inherit;
   cursor: pointer;
-  transition: background var(--dur-fast), color var(--dur-fast);
+  transition:
+    background var(--dur-press) var(--ease-out),
+    color var(--dur-press) var(--ease-out),
+    box-shadow var(--dur-press) var(--ease-out),
+    transform var(--dur-press) var(--ease-out);
+}
+.ui-bar-button > svg {
+  transition: transform var(--dur-settle) var(--ease-spring);
 }
 .ui-bar-button:hover,
 .ui-bar-button.open {
   background: var(--surface-hover);
   color: var(--ink);
 }
-.ui-bar-button.on {
-  background: var(--accent);
-  color: var(--on-accent);
+/* A press pushes the key in a little; it springs back on release. */
+.ui-bar-button:active {
+  transform: scale(0.94);
+}
+/* Chosen: the key stays pressed in. A well cut into the bar (pale by day, a dark pit by night),
+   shaded under its top edge, with the icon in the accent colour. */
+.ui-bar-button.on,
+.ui-bar-button.on:hover,
+.ui-bar-tool:has(> .ui-bar-button.on) {
+  background: var(--well);
+  color: var(--well-ink);
+  box-shadow: var(--well-shadow);
+}
+.ui-bar-button.on > svg {
+  transform: translateY(1px);
 }
 .ui-bar-button.text {
   width: auto;
@@ -840,41 +875,227 @@ a.ui-icon-button {
   display: flex;
   align-items: center;
 }
-/* The options caret sits in the tool's corner and shows on hover or when the tool is chosen. */
+/* Options shown as a bar belong to the whole bar, not to one tool. */
+.ui-bar-group.bar {
+  position: static;
+}
+/* A tool and its options arrow are one key. Idle, only the tool shows. The arrow fades in at the key's
+   right edge while it is hovered or focused, and the chosen tool's key widens to keep its arrow. */
+.ui-bar-tool {
+  position: relative;
+  display: flex;
+  border-radius: var(--radius-sm);
+  transition:
+    padding-right var(--dur-settle) var(--ease-spring),
+    background var(--dur-press) var(--ease-out),
+    box-shadow var(--dur-press) var(--ease-out);
+}
+.ui-bar-tool:has(> .ui-bar-button.on) {
+  padding-right: 14px;
+}
+.ui-bar-tool > .ui-bar-button.on,
+.ui-bar-tool > .ui-bar-button.on:hover {
+  background: transparent;
+  box-shadow: none;
+}
+/* In the chosen key the arrow gets its own space, set in from the edge by about as much as the icon is. */
+.ui-bar-tool:has(> .ui-bar-button.on) > .ui-bar-caret {
+  right: 5px;
+  color: var(--well-ink);
+}
+.ui-bar-tool:has(> .ui-bar-button.on) > .ui-bar-button {
+  width: calc(var(--tool-h) - 2px);
+}
 .ui-bar-caret {
   position: absolute;
-  right: 1px;
-  bottom: 1px;
+  top: 0;
+  right: 0;
   display: grid;
   place-items: center;
   width: 12px;
-  height: 12px;
+  height: 100%;
   padding: 0;
   border: 0;
-  border-radius: 3px;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   background: transparent;
-  color: var(--ink);
+  color: var(--ink-muted);
   opacity: 0;
+  /* Hidden means not clickable either: an idle tool is all tool. */
+  pointer-events: none;
   cursor: pointer;
-  transition: opacity var(--dur-fast);
+  transform: scale(0.6);
+  transition:
+    opacity var(--dur-press) var(--ease-out),
+    transform var(--dur-settle) var(--ease-spring),
+    background var(--dur-press) var(--ease-out);
 }
-.ui-bar-group:hover .ui-bar-caret,
-.ui-bar-caret.open,
-.ui-bar-caret:focus-visible,
-.ui-bar-group:has(.ui-bar-button.on) .ui-bar-caret {
+.ui-bar-tool:hover > .ui-bar-caret,
+.ui-bar-tool:has(> .ui-bar-button.on) > .ui-bar-caret,
+.ui-bar-tool:focus-within > .ui-bar-caret,
+.ui-bar-caret.open {
   opacity: 1;
+  pointer-events: auto;
+  transform: none;
 }
-.ui-bar-group:has(.ui-bar-button.on) .ui-bar-caret {
-  color: var(--on-accent);
+/* The hovered tool's icon steps aside for its arrow. */
+.ui-bar-tool:not(:has(> .ui-bar-button.on)):is(:hover, :focus-within, .open) > .ui-bar-button > svg {
+  transform: translateX(-4px);
+}
+.ui-bar-tool:not(:has(> .ui-bar-button.on)).open > .ui-bar-button {
+  background: var(--surface-hover);
+  color: var(--ink);
 }
 .ui-bar-caret:hover {
-  background: color-mix(in srgb, var(--ink) 14%, transparent);
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
+}
+.ui-bar-caret:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.ui-bar-caret svg {
+  transition: transform var(--dur-settle) var(--ease-spring);
 }
 .ui-bar-caret.open svg {
   transform: rotate(180deg);
 }
+
+/* A tool's options as one compact row just above the bar. */
+.ui-options-bar {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  z-index: 5;
+  box-sizing: border-box;
+  width: max-content;
+  min-height: var(--tool-h);
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  color: var(--ink);
+  box-shadow: var(--shadow-pop);
+  white-space: nowrap;
+  transform: translateX(-50%);
+  transform-origin: 50% 100%;
+  animation: ui-rise-in var(--dur-settle) var(--ease-spring);
+}
+/* The options rise out of the dock, and their contents follow a beat later. */
+@keyframes ui-rise-in {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+    scale: 0.96;
+  }
+}
+@keyframes ui-fade-up {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}
+.ui-options-row > * {
+  animation: ui-fade-up var(--dur-settle) var(--ease-out) backwards;
+}
+.ui-options-row > :nth-child(2) {
+  animation-delay: 20ms;
+}
+.ui-options-row > :nth-child(3) {
+  animation-delay: 40ms;
+}
+.ui-options-row > :nth-child(4) {
+  animation-delay: 60ms;
+}
+.ui-options-row > :nth-child(n + 5) {
+  animation-delay: 80ms;
+}
+/* Always one row. Where it is wider than the screen it scrolls sideways (see the touch rules). */
+.ui-options-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ui-options-row > * {
+  flex: none;
+}
+.ui-options-bar .ui-segmented {
+  flex: none;
+  width: auto;
+}
+.ui-options-bar .ui-segmented button {
+  flex: none;
+  min-width: 26px;
+  padding: 0 6px;
+}
+.ui-options-bar .ui-bar-button {
+  width: var(--control-h);
+  height: var(--control-h);
+}
+.ui-options-bar .ui-bar-button.text {
+  width: auto;
+  min-width: 0;
+  padding: 0 8px;
+  gap: 6px;
+}
+.ui-options-bar .ui-bar-sep {
+  margin: 0;
+}
+.ui-options-bar .ui-input {
+  width: 190px;
+}
+.ui-options-bar form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ui-bar-pop {
+  position: relative;
+  display: inline-flex;
+}
+.ui-bar-pop .ui-popover {
+  gap: 8px;
+  min-width: 0;
+  padding: 10px;
+  white-space: normal;
+}
+.ui-bar-pop .ui-popover .ui-menu-label {
+  padding: 0;
+}
+.ui-bar-pop .ui-popover .ui-color {
+  width: 100%;
+}
+.ui-bar-pop .ui-popover.wide {
+  min-width: 260px;
+  padding: 6px;
+}
+.ui-bar-pop .ui-swatches {
+  flex-wrap: nowrap;
+}
+.ui-color-chip {
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 18%, transparent), 0 0 0 1px var(--line-strong);
+}
+.ui-color-chip {
+  transition: transform var(--dur-settle) var(--ease-spring);
+}
+.ui-bar-button:hover > .ui-color-chip {
+  transform: scale(1.12);
+}
+.ui-color-chip.ring {
+  border: 3px solid transparent;
+  box-shadow: none;
+}
+.ui-color-chip.none {
+  background: linear-gradient(135deg, transparent 44%, var(--danger) 44%, var(--danger) 56%, transparent 56%), var(--surface);
+}
+.ui-color-chip.ring.none {
+  border-color: var(--line-strong);
+}
 /* A bar with an open popover rises above other floating cards. */
-.ui-bar:has(.ui-popover) {
+.ui-bar:has(.ui-popover),
+.ui-bar:has(.ui-options-bar) {
   z-index: 7;
 }
 
@@ -1130,11 +1351,47 @@ a.ui-icon-button {
   .ui-bar-caret {
     display: none;
   }
+  .ui-bar-tool:has(> .ui-bar-button.on) {
+    padding-right: 0;
+  }
+  .ui-bar-tool > .ui-bar-button > svg {
+    translate: none;
+  }
   .ui-swatches {
     gap: 8px;
   }
   .ui-popover .ui-swatch-button {
     width: 28px;
     height: 28px;
+  }
+}
+
+/* ───────── Options bar on touch or narrow screens ───────── */
+@media (pointer: coarse), (max-width: 760px) {
+  /* The options stay on one row and scroll sideways inside the screen width. Their small
+     cards centre on the options bar, which is not the scroller, so they are not clipped. */
+  .ui-options-bar {
+    max-width: calc(100vw - 16px);
+  }
+  .ui-options-row {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .ui-options-row::-webkit-scrollbar {
+    display: none;
+  }
+  .ui-options-bar .ui-input {
+    width: 130px;
+  }
+  .ui-bar-pop {
+    position: static;
+  }
+  .ui-bar-pop .ui-popover {
+    max-width: calc(100vw - 32px);
+  }
+  .ui-bar-pop .ui-swatches {
+    flex-wrap: wrap;
+    justify-content: center;
   }
 }
